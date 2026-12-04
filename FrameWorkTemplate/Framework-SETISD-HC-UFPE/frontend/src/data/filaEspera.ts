@@ -51,3 +51,11 @@ export const solicitacoesEspera: readonly SolicitacaoEspera[] = [
     situacao: 'Aguardando vaga', observacoes: 'Sem observações adicionais.',
   },
 ];
+
+export function resumirEspera(itens: readonly SolicitacaoEspera[]) {
+  return {
+    total: itens.length,
+    maiorEspera: itens.reduce((maior, item) => Math.max(maior, item.diasCorridos), 0),
+    totalExames: new Set(itens.map(item => item.exame)).size,
+  };
+}

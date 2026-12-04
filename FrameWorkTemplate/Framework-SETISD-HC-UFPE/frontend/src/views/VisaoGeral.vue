@@ -58,11 +58,20 @@
     </div>
 
     <!-- Conteúdo Principal do Painel -->
-    <template v-else-if="visaoGeralStore.resumo">
+    <template v-else-if="resumo">
+      <div class="flex flex-wrap items-end gap-3">
+        <FiltroIntervaloDatas v-model:data-inicial="filtros.dataInicial" v-model:data-final="filtros.dataFinal" />
+        <button v-if="filtros.dataInicial || filtros.dataFinal" type="button"
+          class="rounded-lg border border-[#EBD2C4] px-3 py-2 text-xs font-semibold text-paper-primary"
+          @click="filtros.dataInicial = ''; filtros.dataFinal = ''">Limpar filtros</button>
+      </div>
+      <p v-if="filtros.dataInicial || filtros.dataFinal" role="status" class="text-xs text-paper-text">
+        {{ resumo.totalSolicitacoes }} solicitações nas filas de marcação e espera no período.
+      </p>
       <!-- Linha 1: 4 Cards de KPI -->
       <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <KpiCard
-          v-for="kpi in visaoGeralStore.resumo.kpis"
+          v-for="kpi in resumo.kpis"
           :key="kpi.id"
           :kpi="kpi"
         />
@@ -71,14 +80,14 @@
       <!-- Linha 2: Gráficos de Status e Clínicas -->
       <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <StatusDonutChart
-          :items="visaoGeralStore.resumo.porStatus"
-          :total="visaoGeralStore.resumo.totalSolicitacoes"
+          :items="resumo.porStatus"
+          :total="resumo.totalSolicitacoes"
         />
-        <ClinicaBarList :items="visaoGeralStore.resumo.porClinica" />
+        <ClinicaBarList :items="resumo.porClinica" />
       </div>
 
       <!-- Linha 3: Pendências que Merecem Atenção -->
-      <PendenciasCard :pendencias="visaoGeralStore.resumo.pendencias" />
+      <PendenciasCard :pendencias="resumo.pendencias" />
     </template>
 
     <!-- Rodapé da Proposta Visual -->
@@ -90,7 +99,8 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted } from 'vue';
+import FiltroIntervaloDatas from '../components/FiltroIntervaloDatas.vue';
+import { computed, onMounted, reactive } from 'vue';
 import { ArrowPathIcon } from '@heroicons/vue/24/outline';
 import KpiCard from '../components/visao-geral/KpiCard.vue';
 import StatusDonutChart from '../components/visao-geral/StatusDonutChart.vue';
@@ -98,7 +108,18 @@ import ClinicaBarList from '../components/visao-geral/ClinicaBarList.vue';
 import PendenciasCard from '../components/visao-geral/PendenciasCard.vue';
 import { useVisaoGeralStore } from '../stores/visaoGeral';
 
+import { useFilasStore } from '../stores/filas';
+import { resumirFilasNoIntervalo } from '../services/visaoGeralService';
+
+const filtros = reactive({ dataInicial: '', dataFinal: '' });
+const filas = useFilasStore();
 const visaoGeralStore = useVisaoGeralStore();
+
+const resumo = computed(() => {
+  const base = visaoGeralStore.resumo;
+  if (!base || (!filtros.dataInicial && !filtros.dataFinal)) return base;
+  return resumirFilasNoIntervalo(base, [...filas.marcacao, ...filas.espera], filtros);
+});
 
 onMounted(() => {
   if (!visaoGeralStore.resumo) {

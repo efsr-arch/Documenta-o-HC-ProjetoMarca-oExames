@@ -59,6 +59,7 @@
             <option v-for="faixa in faixasEspera" :key="faixa.rotulo" :value="faixa">{{ faixa.rotulo }}</option>
           </select>
         </label>
+        <FiltroIntervaloDatas v-model:data-inicial="filtros.dataInicial" v-model:data-final="filtros.dataFinal" />
         <button v-if="filtrosAtivos" type="button" class="acao limpar" @click="limparFiltros">Limpar filtros</button>
       </form>
 
@@ -117,19 +118,7 @@
 
       <div class="rodape-tabela">
         <p role="status">Mostrando {{ itensPagina.length }} de {{ filtradas.length }} solicitações</p>
-        <nav v-if="filtradas.length" aria-label="Paginação da fila de espera" class="paginacao">
-          <button type="button" class="acao" :disabled="pagina === 1" aria-label="Página anterior" @click="pagina--">‹</button>
-          <button
-            v-for="numero in totalPaginas"
-            :key="numero"
-            type="button"
-            class="acao"
-            :aria-current="pagina === numero ? 'page' : undefined"
-            :aria-label="'Página ' + numero"
-            @click="pagina = numero"
-          >{{ numero }}</button>
-          <button type="button" class="acao" :disabled="pagina === totalPaginas" aria-label="Próxima página" @click="pagina++">›</button>
-        </nav>
+        <PaginacaoTabela v-if="filtradas.length" v-model:pagina="pagina" :total="totalPaginas" rotulo="Paginação da fila de espera" />
       </div>
     </Card>
 
@@ -163,6 +152,9 @@
 </template>
 
 <script setup lang="ts">
+import PaginacaoTabela from '../components/PaginacaoTabela.vue';
+import FiltroIntervaloDatas from '../components/FiltroIntervaloDatas.vue';
+import { resumirEspera } from '../data/filaEspera';
 import { computed, nextTick, reactive, ref, watch } from 'vue';
 import { ArrowDownTrayIcon, ChevronDownIcon, ClipboardDocumentListIcon, ClockIcon, MagnifyingGlassIcon, XMarkIcon } from '@heroicons/vue/24/outline';
 import { useToast } from 'vue-toastification';
@@ -175,7 +167,7 @@ import type { SolicitacaoEspera } from '../types/filaEspera';
 
 const filas = useFilasStore();
 const toast = useToast();
-const filtrosIniciais = { busca: '', exame: '', clinica: '', situacao: '' };
+const filtrosIniciais = { dataInicial: '', dataFinal: '', busca: '', exame: '', clinica: '', situacao: '' };
 const filtros = reactive({ ...filtrosIniciais });
 const faixasEspera = [
   { rotulo: 'Até 7 dias', inicio: 0, fim: 7 },
@@ -195,7 +187,7 @@ const confirmando = ref(false);
 
 const exames = computed(() => [...new Set(filas.espera.map(item => item.exame))].sort());
 const clinicas = computed(() => [...new Set(filas.espera.map(item => item.clinica))].sort());
-const filtrosAtivos = computed(() => filtros.busca || filtros.exame || filtros.clinica || faixaEspera.value);
+const filtrosAtivos = computed(() => filtros.busca || filtros.exame || filtros.clinica || filtros.dataInicial || filtros.dataFinal || faixaEspera.value);
 const filtradas = computed(() => {
   const faixa = faixaEspera.value;
   const itens = filtrarSolicitacoes(filas.espera, filtros);
@@ -208,10 +200,13 @@ const filtradas = computed(() => {
 });
 const totalPaginas = computed(() => Math.max(1, Math.ceil(filtradas.value.length / tamanhoPagina)));
 const itensPagina = computed(() => filtradas.value.slice((pagina.value - 1) * tamanhoPagina, pagina.value * tamanhoPagina));
+const resumoEspera = computed(() => filtros.dataInicial || filtros.dataFinal
+  ? resumirEspera(filtradas.value)
+  : filas.resumoEspera);
 const indicadores = computed(() => [
-  { titulo: 'Aguardando vaga', valor: filas.resumoEspera.total, legenda: 'Solicitações na espera' },
-  { titulo: 'Maior tempo de espera', valor: formatarDias(filas.resumoEspera.maiorEspera), legenda: 'Dado ilustrativo', icone: ClockIcon },
-  { titulo: 'Exames monitorados', valor: filas.resumoEspera.totalExames, legenda: 'Tipos distintos', icone: ClipboardDocumentListIcon },
+  { titulo: 'Aguardando vaga', valor: resumoEspera.value.total, legenda: 'Solicitações na espera' },
+  { titulo: 'Maior tempo de espera', valor: formatarDias(resumoEspera.value.maiorEspera), legenda: 'Dado ilustrativo', icone: ClockIcon },
+  { titulo: 'Exames monitorados', valor: resumoEspera.value.totalExames, legenda: 'Tipos distintos', icone: ClipboardDocumentListIcon },
 ]);
 
 watch([filtros, faixaEspera, menorPrimeiro], () => { pagina.value = 1; });
@@ -299,7 +294,7 @@ h1 { margin-top: 3px; font-size: clamp(25px, 3vw, 28px); font-weight: 800; line-
 .aviso { padding: 13px 15px; border: 1px solid #f1ce98; border-radius: 11px; background: #fff2dd; color: #805724; font-size: 12px; }
 .painel-tabela { min-width: 0; }
 .painel-tabela :deep(.p-6) { padding: 21px; }
-.filtros { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 17px; }
+.filtros { --altura-filtro-data: 40px; display: flex; flex-wrap: wrap; align-items: end; gap: 10px; margin-bottom: 17px; }
 .busca { position: relative; flex: 2 1 240px; }
 .icone-busca { position: absolute; top: 14px; left: 12px; width: 12px; height: 12px; color: #8a7c75; pointer-events: none; }
 .filtro { flex: 0 1 119px; min-width: 0; }
@@ -328,10 +323,8 @@ tbody tr:hover { background: #fcf7f0; }
 .trilho span { display: block; height: 100%; border-radius: inherit; background: var(--gradiente-prioridade); }
 .situacao { display: inline-block; padding: 4px 9px; border-radius: 7px; background: #ffeed6; color: #89511a; font-size: 10px; font-weight: 800; }
 .rodape-tabela { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding-top: 17px; }
-.paginacao { display: flex; gap: 6px; }
-.paginacao .acao { width: 27px; height: 27px; padding: 0; border-color: #e5d1c3; border-radius: 8px; }
-.paginacao .acao[aria-current='page'], .primaria { background: var(--color-paper-primary); border-color: var(--color-paper-primary); color: white; }
-.paginacao .acao[aria-current='page']:hover, .primaria:hover:not(:disabled) { background: var(--color-paper-primary-hover); }
+.primaria { background: var(--color-paper-primary); border-color: var(--color-paper-primary); color: white; }
+.primaria:hover:not(:disabled) { background: var(--color-paper-primary-hover); }
 .vazio { text-align: center; padding: 36px 16px; white-space: normal; }
 .vazio p { margin-top: 6px; color: #796963; }
 .dialogo { width: min(580px, calc(100% - 32px)); max-height: calc(100% - 24px); margin: auto; padding: 20px; overflow: auto; border: 1px solid #e8d6c6; border-radius: 15px; background: #fdfbf8; color: #482225; box-shadow: 0 10px 36px #48222533; }

@@ -53,7 +53,7 @@
             <ArrowPathIcon class="h-4 w-4" />
           </div>
         </div>
-        <p class="numero">{{ kpisDemonstrativos.eventosRegistrados }}</p>
+        <p class="numero">{{ kpis.eventosRegistrados }}</p>
         <p class="legenda">Exemplo fictício</p>
       </Card>
 
@@ -65,7 +65,7 @@
             <UserGroupIcon class="h-4 w-4" />
           </div>
         </div>
-        <p class="numero">{{ kpisDemonstrativos.usuariosEmAtividade }}</p>
+        <p class="numero">{{ kpis.usuariosEmAtividade }}</p>
         <p class="legenda">Equipe autorizada</p>
       </Card>
 
@@ -77,7 +77,7 @@
             <ClockIcon class="h-4 w-4" />
           </div>
         </div>
-        <p class="numero">{{ kpisDemonstrativos.alteracoesHoje }}</p>
+        <p class="numero">{{ kpis.alteracoesHoje }}</p>
         <p class="legenda">Operações internas</p>
       </Card>
     </div>
@@ -133,6 +133,7 @@
         </label>
 
         <!-- Limpar Filtros -->
+        <FiltroIntervaloDatas v-model:data-inicial="filtros.dataInicial" v-model:data-final="filtros.dataFinal" />
         <button
           v-if="temFiltrosAtivos"
           type="button"
@@ -193,42 +194,10 @@
       <!-- Rodapé da Tabela & Paginação -->
       <div class="rodape-tabela">
         <p role="status">
-          Mostrando {{ inicio }} de {{ kpisDemonstrativos.eventosRegistrados }} solicitações
+          Mostrando {{ inicio }} de {{ kpis.eventosRegistrados }} solicitações
         </p>
 
-        <nav aria-label="Paginação do histórico" class="paginacao">
-          <button
-            class="btn-pag"
-            :disabled="paginaAtual === 1"
-            @click="paginaAtual--"
-            aria-label="Página anterior"
-          >
-            ‹
-          </button>
-
-          <button
-            v-for="numero in paginasVisiveis"
-            :key="numero"
-            class="btn-pag"
-            :class="{ atual: paginaAtual === numero }"
-            :aria-current="paginaAtual === numero ? 'page' : undefined"
-            :aria-label="'Página ' + numero"
-            @click="paginaAtual = numero"
-          >
-            {{ numero }}
-          </button>
-
-          <span v-if="totalPaginas > 3 && paginaAtual < totalPaginas - 1" class="ellipsis">...</span>
-
-          <button
-            class="btn-pag"
-            :disabled="paginaAtual === totalPaginas || totalPaginas === 0"
-            @click="paginaAtual++"
-            aria-label="Próxima página"
-          >
-            ›
-          </button>
-        </nav>
+        <PaginacaoTabela v-model:pagina="paginaAtual" :total="totalPaginas" rotulo="Paginação do histórico" />
       </div>
     </Card>
 
@@ -334,6 +303,9 @@
 </template>
 
 <script setup lang="ts">
+import { limitarPagina } from '../data/paginacao';
+import PaginacaoTabela from '../components/PaginacaoTabela.vue';
+import FiltroIntervaloDatas from '../components/FiltroIntervaloDatas.vue';
 import { computed, reactive, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import {
@@ -365,6 +337,8 @@ const filtros = reactive<FiltrosHistorico>({
   busca: String(route.query.busca || ''),
   tipoAcao: String(route.query.tipoAcao || ''),
   responsavel: String(route.query.responsavel || ''),
+  dataInicial: String(route.query.dataInicial || ''),
+  dataFinal: String(route.query.dataFinal || ''),
   periodo: String(route.query.periodo || ''),
 });
 
@@ -379,23 +353,30 @@ const mensagemFeedback = ref('');
 
 // Computed
 const temFiltrosAtivos = computed(() => {
-  return Boolean(filtros.busca || filtros.tipoAcao || filtros.responsavel || filtros.periodo);
+  return Boolean(filtros.busca || filtros.tipoAcao || filtros.responsavel || filtros.periodo || filtros.dataInicial || filtros.dataFinal);
 });
 
 const filtrados = computed(() => {
   return filtrarHistorico(eventosHistoricoDemonstrativos, filtros);
 });
 
+const kpis = computed(() => {
+  if (!filtros.dataInicial && !filtros.dataFinal) return kpisDemonstrativos;
+  const eventos = filtrados.value;
+  return {
+    eventosRegistrados: eventos.length,
+    usuariosEmAtividade: new Set(eventos.map(item => item.responsavel).filter(nome => nome !== 'Sistema')).size,
+    alteracoesHoje: filtrarHistorico(eventos, { ...filtros, periodo: 'hoje' }).length,
+  };
+});
+
 const totalPaginas = computed(() => {
   return Math.max(1, Math.ceil(filtrados.value.length / tamanhoPagina));
 });
 
-// Garante que a página atual não ultrapasse o total
-watch(totalPaginas, (novoTotal) => {
-  if (paginaAtual.value > novoTotal) {
-    paginaAtual.value = novoTotal;
-  }
-});
+watch(totalPaginas, total => {
+  paginaAtual.value = limitarPagina(paginaAtual.value, total);
+}, { immediate: true });
 
 const itensPagina = computed(() => {
   const inicioIdx = (paginaAtual.value - 1) * tamanhoPagina;
@@ -407,21 +388,14 @@ const inicio = computed(() => {
   return itensPagina.value.length;
 });
 
-const paginasVisiveis = computed(() => {
-  const paginas: number[] = [];
-  const max = Math.min(totalPaginas.value, 3);
-  for (let i = 1; i <= max; i++) {
-    paginas.push(i);
-  }
-  return paginas;
-});
-
 // Funções de Interação
 function limparFiltros(): void {
   filtros.busca = '';
   filtros.tipoAcao = '';
   filtros.responsavel = '';
   filtros.periodo = '';
+  filtros.dataInicial = '';
+  filtros.dataFinal = '';
   paginaAtual.value = 1;
 }
 
@@ -490,6 +464,8 @@ watch(
     if (filtros.busca) query.busca = filtros.busca;
     if (filtros.tipoAcao) query.tipoAcao = filtros.tipoAcao;
     if (filtros.responsavel) query.responsavel = filtros.responsavel;
+    if (filtros.dataInicial) query.dataInicial = filtros.dataInicial;
+    if (filtros.dataFinal) query.dataFinal = filtros.dataFinal;
     if (filtros.periodo) query.periodo = filtros.periodo;
     if (paginaAtual.value > 1) query.pagina = String(paginaAtual.value);
 
@@ -590,7 +566,7 @@ h1 {
   display: flex;
   flex-wrap: wrap;
   gap: 12px;
-  align-items: center;
+  align-items: end;
   margin-bottom: 20px;
 }
 
@@ -787,52 +763,6 @@ tbody tr:hover {
   font-size: 11px;
   color: #8a817c;
   flex-wrap: wrap;
-}
-
-.paginacao {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.btn-pag {
-  min-width: 32px;
-  height: 32px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border: 1px solid #ded5ce;
-  border-radius: 8px;
-  background-color: #ffffff;
-  color: #514843;
-  font-size: 11px;
-  font-weight: 700;
-  cursor: pointer;
-  transition: all 0.15s ease;
-}
-
-.btn-pag:hover:not(:disabled) {
-  background-color: #f5ebe2;
-}
-
-.btn-pag:disabled {
-  opacity: 0.4;
-  cursor: not-allowed;
-}
-
-.btn-pag.atual {
-  background-color: #8f252b;
-  border-color: #8f252b;
-  color: #ffffff;
-}
-
-.btn-pag.atual:hover {
-  background-color: #741e23;
-}
-
-.ellipsis {
-  padding: 0 4px;
-  color: #8a817c;
 }
 
 /* Modal Helper Badges */

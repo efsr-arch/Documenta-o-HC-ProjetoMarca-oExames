@@ -1,3 +1,4 @@
+import { dataNoIntervalo, type IntervaloDatas } from '../data/intervaloDatas';
 import type { VisaoGeralResumo } from '../types/visaoGeral';
 
 /**
@@ -104,4 +105,33 @@ export async function obterResumoVisaoGeral(): Promise<VisaoGeralResumo> {
     console.error('[visaoGeralService] Erro ao carregar resumo da Visão Geral:', error);
     throw new Error('Não foi possível carregar os indicadores da Visão Geral.');
   }
+}
+
+/** O demonstrativo consolidado não possui datas. No recorte usamos as solicitações das filas. */
+export function resumirFilasNoIntervalo(
+  base: VisaoGeralResumo,
+  filas: readonly { data: string; clinica: string; situacao: string }[],
+  intervalo: IntervaloDatas,
+): VisaoGeralResumo {
+  const itens = filas.filter(item => dataNoIntervalo(item.data, intervalo));
+  const clinicas = new Map<string, number>();
+  for (const item of itens) {
+    const clinica = item.clinica || 'Não informada';
+    clinicas.set(clinica, (clinicas.get(clinica) ?? 0) + 1);
+  }
+  const pendentes = itens.filter(item => item.situacao === 'Pendente').length;
+  const aguardando = itens.filter(item => item.situacao === 'Aguardando vaga').length;
+  const analise = itens.filter(item => item.situacao === 'Em análise').length;
+  const quantidades: Record<string, number> = { total: itens.length, pendentes, analise, aguardando };
+  return {
+    ...base,
+    totalSolicitacoes: itens.length,
+    kpis: base.kpis.map(kpi => ({ ...kpi, valor: quantidades[kpi.id] })),
+    porStatus: base.porStatus.filter(status => status.id in quantidades)
+      .map(status => ({ ...status, quantidade: quantidades[status.id] })),
+    porClinica: Array.from(clinicas, ([clinica, quantidade]) => ({ id: clinica, clinica, quantidade }))
+      .sort((a, b) => b.quantidade - a.quantidade),
+    pendencias: base.pendencias.filter(item => item.id === 'aguardando-vaga')
+      .map(item => ({ ...item, texto: aguardando + ' aguardando vaga' })),
+  };
 }

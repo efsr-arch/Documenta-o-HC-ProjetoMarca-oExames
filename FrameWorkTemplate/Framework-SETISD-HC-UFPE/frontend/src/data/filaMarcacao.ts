@@ -1,14 +1,8 @@
-export interface SolicitacaoDemonstrativa {
-  id: string;
-  paciente: string;
-  exame: string;
-  clinica: string;
-  data: string;
-  situacao: string;
-  responsavel: string;
-}
+import { dataNoIntervalo, type IntervaloDatas } from './intervaloDatas';
 
-export const solicitacoesDemonstrativas: SolicitacaoDemonstrativa[] = [
+import { nomesExames, type SolicitacaoFila } from '../types/solicitacao';
+
+export const solicitacoesDemonstrativas: SolicitacaoFila[] = [
   { id: '000134', paciente: 'Paciente 001', exame: 'Tomografia', clinica: 'Oncologia', data: '2026-10-22', situacao: 'Em análise', responsavel: 'Marcadora A' },
   { id: '000135', paciente: 'Paciente 002', exame: 'Ressonância', clinica: 'Neurologia', data: '2026-10-22', situacao: 'Pendente', responsavel: 'Não atribuído' },
   { id: '000136', paciente: 'Paciente 003', exame: 'Ultrassonografia', clinica: 'Nefrologia', data: '2026-10-23', situacao: 'Pendente', responsavel: 'Marcadora B' },
@@ -23,7 +17,7 @@ export const solicitacoesDemonstrativas: SolicitacaoDemonstrativa[] = [
   { id: '000145', paciente: 'Paciente 012', exame: 'Tomografia', clinica: 'Oncologia', data: '2026-10-27', situacao: 'Em análise', responsavel: 'Marcadora A' },
 ];
 
-export interface FiltrosFila {
+export interface FiltrosFila extends IntervaloDatas {
   busca: string;
   exame: string;
   clinica: string;
@@ -34,14 +28,15 @@ function normalizar(texto: string): string {
   return texto.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('pt-BR').trim();
 }
 
-export function filtrarSolicitacoes<T extends Pick<SolicitacaoDemonstrativa, 'id' | 'paciente' | 'exame' | 'clinica' | 'situacao'>>(
+export function filtrarSolicitacoes<T extends Omit<SolicitacaoFila, 'responsavel'>>(
   itens: readonly T[],
   filtros: FiltrosFila,
 ): T[] {
   const busca = normalizar(filtros.busca).replace(/^#/, '');
   return itens.filter((item) =>
-    normalizar(item.paciente + ' ' + item.id).includes(busca)
-    && (!filtros.exame || item.exame === filtros.exame)
+    normalizar(item.paciente + ' ' + (item.codigoExterno ?? item.id)).includes(busca)
+    && dataNoIntervalo(item.data, filtros)
+    && (!filtros.exame || nomesExames(item).includes(filtros.exame))
     && (!filtros.clinica || item.clinica === filtros.clinica)
     && (!filtros.situacao || item.situacao === filtros.situacao)
   );

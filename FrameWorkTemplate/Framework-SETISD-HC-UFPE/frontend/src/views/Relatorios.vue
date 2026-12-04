@@ -6,7 +6,7 @@
           SIGEX-HC / GESTÃO DE EXAMES
         </p>
         <h1 class="mt-0.5 text-2xl font-bold tracking-tight text-paper-text md:text-3xl">Relatórios</h1>
-        <p class="mt-1 text-sm text-[#66615B]">Indicadores operacionais de marcação e acompanhamento dos exames.</p>
+        <p class="mt-1 text-sm text-[#66615B]">Indicadores de marcação e acompanhamento calculados a partir de lotes demonstrativos.</p>
       </div>
       <Button type="button" :disabled="!resumo.totais.solicitacoes" @click="exportarRelatorio">
         <template #icon>
@@ -42,13 +42,14 @@
         {{ rotulo }}
         <select
           v-model="filtros[campo]"
-          class="w-full rounded-lg border border-[#DECFC0] bg-white px-3 py-2 text-sm font-normal text-paper-text focus-visible:outline-2 focus-visible:outline-paper-primary"
+          class="h-[42px] w-full rounded-lg border border-[#DECFC0] bg-white px-3 text-xs font-normal text-paper-text focus-visible:outline-2 focus-visible:outline-paper-primary"
         >
           <option v-if="opcaoGeral" value="">{{ opcaoGeral }}</option>
           <option v-for="opcao in opcoes" :key="opcao.valor" :value="opcao.valor">{{ opcao.rotulo }}</option>
         </select>
       </label>
 
+      <FiltroIntervaloDatas v-model:data-inicial="filtros.dataInicial" v-model:data-final="filtros.dataFinal" />
       <div class="flex flex-wrap items-center gap-2 min-[375px]:col-span-2 sm:ml-auto">
         <button
           v-if="filtrosAlterados"
@@ -93,7 +94,7 @@
     <section v-else class="rounded-2xl border border-[#E9DCCB] bg-white p-8 text-center shadow-paper">
       <ChartBarIcon class="mx-auto mb-3 h-8 w-8 text-paper-primary" aria-hidden="true" />
       <h2 class="font-bold text-paper-text">Nenhuma solicitação encontrada</h2>
-      <p class="mt-1 text-sm text-[#66615B]">Altere os filtros ou restaure o período inicial para visualizar o relatório.</p>
+      <p class="mt-1 text-sm text-[#66615B]">Altere ou limpe os filtros para visualizar o relatório.</p>
     </section>
 
     <footer class="flex flex-col justify-between gap-2 pt-2 text-xs text-[#776A63] sm:flex-row">
@@ -104,6 +105,8 @@
 </template>
 
 <script setup lang="ts">
+import FiltroIntervaloDatas from '../components/FiltroIntervaloDatas.vue';
+import { formatarDataCivil } from '../data/intervaloDatas';
 import { computed, ref } from 'vue';
 import { ArrowDownTrayIcon, ChartBarIcon, XMarkIcon } from '@heroicons/vue/24/outline';
 import Button from '../components/Button.vue';
@@ -116,10 +119,8 @@ import {
   consultarRelatorio,
   filtrosIniciaisRelatorio,
   formatarEspera,
-  formatarPeriodo,
   formatarTaxa,
   obterOpcoesRelatorio,
-  type FiltrosRelatorio,
 } from '../services/relatoriosService';
 import type { KpiIndicador } from '../types/visaoGeral';
 
@@ -129,25 +130,28 @@ const filtrosAplicados = ref({ ...filtrosIniciaisRelatorio });
 const exportacaoConcluida = ref(false);
 
 const camposFiltro: {
-  campo: keyof FiltrosRelatorio;
+  campo: 'exame' | 'marcadora';
   rotulo: string;
   opcoes: { valor: string; rotulo: string }[];
   opcaoGeral?: string;
 }[] = [
-  { campo: 'periodo', rotulo: 'Período', opcoes: opcoes.periodos.map((valor) => ({ valor, rotulo: formatarPeriodo(valor) })) },
-  { campo: 'clinica', rotulo: 'Clínica', opcaoGeral: 'Todas', opcoes: opcoes.clinicas.map((valor) => ({ valor, rotulo: valor })) },
   { campo: 'exame', rotulo: 'Exame', opcaoGeral: 'Todos', opcoes: opcoes.exames.map((valor) => ({ valor, rotulo: valor })) },
   { campo: 'marcadora', rotulo: 'Marcadora', opcaoGeral: 'Todas', opcoes: opcoes.marcadoras.map((valor) => ({ valor, rotulo: valor })) },
 ];
 
-const filtrosAlterados = computed(() => camposFiltro.some(({ campo }) =>
+const filtrosAlterados = computed(() => filtros.value.dataInicial || filtros.value.dataFinal
+  || filtrosAplicados.value.dataInicial || filtrosAplicados.value.dataFinal || camposFiltro.some(({ campo }) =>
   filtros.value[campo] !== filtrosIniciaisRelatorio[campo]
   || filtrosAplicados.value[campo] !== filtrosIniciaisRelatorio[campo],
 ));
 const resumo = computed(() => consultarRelatorio(filtrosAplicados.value));
 const recorteExibido = computed(() => {
-  const { periodo, clinica, exame, marcadora } = filtrosAplicados.value;
-  return [formatarPeriodo(periodo), clinica, exame, marcadora].filter(Boolean).join(' · ');
+  const { dataInicial, dataFinal, exame, marcadora } = filtrosAplicados.value;
+  const datas = [
+    dataInicial && 'Desde ' + formatarDataCivil(dataInicial),
+    dataFinal && 'Até ' + formatarDataCivil(dataFinal),
+  ].filter(Boolean).join(' · ');
+  return [datas || 'Todas as datas', exame, marcadora].filter(Boolean).join(' · ');
 });
 
 /** Atualiza os indicadores com os valores selecionados no formulário. */
