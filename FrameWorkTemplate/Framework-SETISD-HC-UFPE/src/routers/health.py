@@ -29,8 +29,8 @@ async def health_check(request: Request):
         else:
             db_status["app_db"] = "not_initialized"
             is_healthy = False
-    except Exception as e:
-        db_status["app_db"] = f"error: {str(e)}"
+    except Exception:
+        db_status["app_db"] = "error"
         is_healthy = False
 
     # 2. Checar banco AGHU (PostgreSQL, se configurado)
@@ -39,8 +39,8 @@ async def health_check(request: Request):
             async with request.app.state.aghu_db.async_session_maker() as session:
                 await session.execute(text("SELECT 1"))
             db_status["aghu_postgres"] = "connected"
-        except Exception as e:
-            db_status["aghu_postgres"] = f"error: {str(e)}"
+        except Exception:
+            db_status["aghu_postgres"] = "error"
     else:
         db_status["aghu_postgres"] = "disabled_or_not_configured"
 

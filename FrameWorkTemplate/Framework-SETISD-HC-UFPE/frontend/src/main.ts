@@ -13,3 +13,5 @@ app.use(createPinia());
 app.use(router);
 app.use(Toast);
 app.mount('#app')
+
+import './index-sigex.css'

@@ -10,9 +10,11 @@ from fastapi.testclient import TestClient
 from src.main import app
 
 @pytest.fixture
-def client():
+def client(monkeypatch):
     """
     Fixture de teste que fornece um TestClient configurado para fazer requisições à aplicação FastAPI.
     """
+    monkeypatch.setenv("ENV", "development")
+    monkeypatch.setenv("SIGEX_DEMO", "1")
     with TestClient(app) as test_client:
         yield test_client

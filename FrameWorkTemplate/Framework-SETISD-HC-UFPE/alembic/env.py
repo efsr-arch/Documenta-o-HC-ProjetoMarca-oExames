@@ -26,6 +26,7 @@ if config.config_file_name is not None:
 # add your model's MetaData object here
 # for 'autogenerate' support
 from src.resources.database import Base
+from src.models import audit_log, refresh_token, sigex, sigex_intake, sigex_workflow  # noqa: F401
 target_metadata = Base.metadata
 
 # other values from the config, defined by the needs of env.py,
@@ -34,7 +35,7 @@ target_metadata = Base.metadata
 # ... etc.
 
 # Get the SQLite DSN from environment variables
-sqlite_dsn = os.getenv("SQLITE_DSN")
+sqlite_dsn = os.getenv("SQLITE_DSN") or os.getenv("APP_DB_URL") or "sqlite+aiosqlite:///data/app.db"
 if not sqlite_dsn:
     raise ValueError("SQLITE_DSN not found in environment variables.")
 

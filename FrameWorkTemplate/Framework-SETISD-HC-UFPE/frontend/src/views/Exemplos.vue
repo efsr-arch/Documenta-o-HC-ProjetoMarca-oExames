@@ -43,26 +43,26 @@
       <template #header>
         <h2 class="text-xl font-semibold">Exemplo de Formulário com Validação</h2>
       </template>
-      <Form @submit="onSubmit" :validation-schema="validationSchema">
+      <Form @submit="onSubmit">
         <div class="grid grid-cols-12 gap-6">
           <div class="col-span-12 md:col-span-6">
             <div class="form-group">
               <label for="name" class="form-label">Nome Completo</label>
-              <Field name="name" type="text" id="name" class="form-control" placeholder="Digite seu nome" validate-on-input />
+              <Field name="name" type="text" id="name" class="form-control" placeholder="Digite seu nome" rules="required" validate-on-input />
               <ErrorMessage name="name" class="text-red-500 text-sm mt-1" />
             </div>
           </div>
           <div class="col-span-12 md:col-span-6">
             <div class="form-group">
               <label for="email" class="form-label">Endereço de E-mail</label>
-              <Field name="email" type="email" id="email" class="form-control" placeholder="seu@email.com" validate-on-input />
+              <Field name="email" type="email" id="email" class="form-control" placeholder="seu@email.com" rules="required|email" validate-on-input />
               <ErrorMessage name="email" class="text-red-500 text-sm mt-1" />
             </div>
           </div>
           <div class="col-span-12">
             <div class="form-group">
               <label for="message" class="form-label">Mensagem</label>
-              <Field as="textarea" name="message" id="message" rows="4" class="form-control" placeholder="Deixe sua mensagem..." validate-on-input />
+              <Field as="textarea" name="message" id="message" rows="4" class="form-control" placeholder="Deixe sua mensagem..." rules="required|min:10" validate-on-input />
               <ErrorMessage name="message" class="text-red-500 text-sm mt-1" />
             </div>
           </div>
@@ -120,9 +120,7 @@
 
 <script setup lang="ts">
 import { ref } from 'vue';
-import { Form, Field, ErrorMessage } from 'vee-validate';
-import { toTypedSchema } from '@vee-validate/zod';
-import * as z from 'zod';
+import { Form, Field, ErrorMessage, defineRule } from 'vee-validate';
 import { useToast } from 'vue-toastification';
 import Card from '../components/Card.vue';
 import Button from '../components/Button.vue';
@@ -133,13 +131,10 @@ const isSubmitting = ref(false);
 const isLoadingButton = ref(false);
 const showModal = ref(false);
 
-const validationSchema = toTypedSchema(
-  z.object({
-    name: z.string().nonempty('O nome é obrigatório'),
-    email: z.string().nonempty('O e-mail é obrigatório').email('O e-mail é inválido'),
-    message: z.string().nonempty('A mensagem é obrigatória').min(10, 'A mensagem deve ter no mínimo 10 caracteres'),
-  })
-);
+defineRule('required', (value: unknown) => Boolean(String(value ?? '').trim()) || 'Este campo é obrigatório.');
+defineRule('email', (value: unknown) => !value || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(value)) || 'O e-mail é inválido.');
+defineRule('min', (value: unknown, [limit]: unknown[]) => String(value ?? '').length >= Number(limit)
+  || `Este campo deve ter no mínimo ${limit} caracteres.`);
 
 function onSubmit(values: any) {
   isSubmitting.value = true;

@@ -1,0 +1,61 @@
+.sigex-page { width: 100%; max-width: 86rem; margin-inline: auto; color: var(--color-paper-text, #262019); }
+.sigex-page h1 { font-size: clamp(1.45rem, 3vw, 2rem); line-height: 1.2; font-weight: 750; margin-bottom: .45rem; }
+.sigex-page h2 { font-size: 1.12rem; line-height: 1.3; font-weight: 700; margin-bottom: .75rem; }
+.sigex-description { color: #584b40; max-width: 72ch; font-size: .94rem; }
+.sigex-head { margin-bottom: 1.35rem; }
+.sigex-panel { background: #fffdf9; border: 1px solid #e2d5c3; border-radius: .7rem; padding: clamp(.8rem, 3vw, 1.2rem); margin-bottom: 1rem; min-width: 0; }
+.sigex-controls { display: flex; align-items: end; flex-wrap: wrap; gap: .65rem .8rem; }
+.sigex-page form { margin-bottom: 1rem; }
+.sigex-page label { display: grid; gap: .25rem; font-weight: 600; font-size: .82rem; }
+.sigex-page input:not([type=checkbox]), .sigex-page select, .sigex-page textarea { min-height: 2.5rem; max-width: 100%; border: 1px solid #ac9f8e; border-radius: .4rem; background: #fffdf9; color: #262019; padding: .42rem .55rem; font: inherit; font-weight: 400; min-width: 0; }
+.sigex-page input::placeholder { color: #6c6056; }
+.sigex-page textarea { min-height: 5rem; width: 100%; }
+.sigex-page :focus-visible { outline: 2px solid #8b3935; outline-offset: 3px; }
+.sigex-page button, .sigex-button { min-height: 2.5rem; border: 1px solid #b4a28d; border-radius: .4rem; padding: .43rem .75rem; font-size: .86rem; font-weight: 650; background: #fffdf9; color: #432f25; cursor: pointer; }
+.sigex-page button:hover, .sigex-button:hover { background: #f4ebde; }
+.sigex-page button:disabled { opacity: .55; cursor: default; }
+.sigex-page .sigex-primary { background: var(--color-paper-sidebar, #6e302c); color: #fff; border-color: transparent; }
+.sigex-page .sigex-primary:hover { background: #6d2b27; }
+.sigex-page a:not(.sigex-button) { color: #702d29; text-underline-offset: .18em; text-decoration: underline; }
+.sigex-date { min-width: 0; margin-bottom: .8rem; }
+.sigex-date legend { font-size: .84rem; font-weight: 700; margin-bottom: .3rem; }
+.sigex-table-wrap { overflow: auto; }
+.sigex-table { width: 100%; text-align: left; border-collapse: collapse; font-size: .88rem; }
+.sigex-table th { color: #594c40; font-weight: 700; background: #f6efe3; }
+.sigex-table td, .sigex-table th { border-bottom: 1px solid #e9dece; padding: .65rem .65rem; vertical-align: top; }
+.sigex-table tbody tr:hover { background: #faf5ed; }
+.sigex-table small, .sigex-muted { display: block; color: #5c5146; }
+.sigex-page .sigex-error { color: #8b2828; margin: .6rem 0; font-weight: 600; }
+.sigex-notice { color: #5a4328; background: #f7eedc; border: 1px solid #ddcaa7; border-radius: .4rem; padding: .65rem .8rem; margin-bottom: 1rem; font-size: .87rem; }
+.sigex-pager { display: flex; justify-content: space-between; align-items: center; gap: .7rem; margin-top: .9rem; flex-wrap: wrap; font-size: .88rem; }
+.sigex-tabs { display: flex; flex-wrap: wrap; gap: .4rem; padding-bottom: .75rem; margin-bottom: .9rem; border-bottom: 1px solid #e2d5c3; }
+.sigex-tabs [aria-selected=true], .sigex-tabs [aria-pressed=true] { background: #f3e6d7; border-color: #8c5c42; color: #482b22; }
+.sigex-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); gap: .7rem 1.3rem; }
+.sigex-metrics div { border-top: 1px solid #eadfce; padding-top: .45rem; }
+.sigex-metrics dt { font-size: .83rem; color: #5c5146; }
+.sigex-metrics dd { font-size: 1.28rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.sigex-pills { display: flex; gap: .25rem; align-items: center; }
+.sigex-pills i { width: .44rem; height: .44rem; border-radius: 50%; background: #ded2c1; }
+.sigex-pills .filled { background: #88413b; }
+.sigex-form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: .65rem .8rem; margin-bottom: .8rem; }
+.sigex-page details { margin-bottom: .7rem; }
+.sigex-page summary { font-weight: 650; cursor: pointer; margin-bottom: .45rem; }
+.sigex-chart { display: grid; gap: .4rem; margin: .6rem 0; }
+.sigex-chart-row { display: grid; grid-template-columns: minmax(5rem, 8rem) minmax(0,1fr) 3rem; gap: .6rem; align-items: center; font-size: .8rem; }
+.sigex-chart-row meter { width: 100%; height: 1.1rem; }
+.sigex-subsections { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); gap: .8rem; }
+@media (max-width: 640px) {
+  .sigex-table-wrap { overflow: visible; }
+  .sigex-list thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .sigex-list tbody, .sigex-list tr, .sigex-list td { display: block; }
+  .sigex-list tr { border-bottom: 1px solid #e0d3c0; padding: .5rem 0; }
+  .sigex-list td { border: 0; padding: .2rem .15rem; overflow-wrap: anywhere; }
+  .sigex-list td[data-label]::before { content: attr(data-label) " · "; font-weight: 650; }
+}
+@media print {
+  body { overflow: visible !important; }
+  aside, header, nav, .sigex-no-print { display: none !important; }
+  #app, #app > div, #app > div > div, main { display: block !important; height: auto !important; overflow: visible !important; }
+  .sigex-panel { break-inside: avoid; }
+  .sigex-page { color: #000; }
+}

@@ -9,3 +9,7 @@
 * Samuel de Almeida <safn>
 * Túlio Oliveira <toa>
 
+
+## Aplicação SIGEx-HC
+
+[Execução, testes e documentação do sistema](FrameWorkTemplate/Framework-SETISD-HC-UFPE/README.md).

@@ -3,7 +3,7 @@
     <button
       @click="isOpen = !isOpen"
       class="flex items-center gap-2.5 text-left focus:outline-none transition-opacity hover:opacity-90 active:scale-98"
-      aria-label="Menu do perfil de usuário"
+      aria-label="Menu do perfil de usuário" :aria-expanded="isOpen" @keydown.esc="isOpen = false"
     >
       <div class="h-9 w-9 rounded-full bg-[#8F252B] text-white flex items-center justify-center font-bold text-xs uppercase shadow-sm shrink-0">
         {{ userInitials }}
@@ -25,7 +25,7 @@
 
     <div
       v-if="isOpen"
-      class="absolute right-0 mt-2 w-80 bg-white rounded-xl shadow-2xl z-20 border border-gray-100 overflow-hidden transform origin-top-right transition-all"
+      class="absolute right-0 mt-2 w-80 max-w-[calc(100vw-2rem)] bg-white rounded-xl shadow-2xl z-20 border border-gray-100 overflow-hidden transform origin-top-right transition-all"
     >
       <div class="p-5">
         <div class="flex items-center space-x-4">
@@ -39,7 +39,7 @@
               {{ userName }}
             </p>
             <p class="text-xs text-gray-500 break-all mt-0.5">
-              {{ authStore.user?.userPrincipalName?.[0] || authStore.user?.username || 'marcadora.a@hc.ufpe.br' }}
+              {{ authStore.user?.userPrincipalName?.[0] || authStore.user?.username || '—' }}
             </p>
           </div>
         </div>
@@ -58,7 +58,7 @@
             <BuildingOffice2Icon class="h-4 w-4 mr-2.5 text-gray-400 shrink-0 mt-0.5" />
             <div class="flex-1">
               <p class="text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-0.5">Setor</p>
-              <p class="text-gray-800 font-medium leading-snug">{{ authStore.user?.department?.[0] || 'Central de Regulação e Marcação' }}</p>
+              <p class="text-gray-800 font-medium leading-snug">{{ authStore.user?.department?.[0] || '—' }}</p>
             </div>
           </div>
           <div class="flex items-start">
@@ -72,14 +72,14 @@
       </div>
 
       <div class="border-t border-gray-100 bg-gray-100/50">
-        <a
-          href="#"
-          @click.prevent="handleLogout"
-          class="flex items-center justify-center px-4 py-3 text-xs font-semibold text-red-600 hover:bg-red-50 hover:text-red-700 transition duration-150 ease-in-out"
+        <button
+          type="button"
+          @click="handleLogout"
+          class="flex w-full items-center justify-center px-4 py-3 text-xs font-semibold text-red-700 hover:bg-red-50 hover:text-red-700 transition duration-150 ease-in-out"
         >
           <ArrowLeftOnRectangleIcon class="h-4 w-4 mr-2" />
           <span>Sair da Sessão</span>
-        </a>
+        </button>
       </div>
     </div>
   </div>
@@ -106,15 +106,14 @@ const userName = computed(() => {
   return (
     authStore.user?.givenName?.[0] ||
     authStore.user?.username ||
-    'Marcadora A'
+    'Usuário'
   );
 });
 
 const userSubtitle = computed(() => {
-  return (
-    authStore.user?.title?.[0] ||
-    'Usuária de demonstração'
-  );
+  if (authStore.demo) return 'Demonstração';
+  const roles: Record<string, string> = {marcadora: 'Marcadora', coordenadora: 'Coordenadora', administrador: 'Administrador técnico'};
+  return roles[authStore.role || ''] || authStore.user?.title?.[0] || '—';
 });
 
 const userInitials = computed(() => {

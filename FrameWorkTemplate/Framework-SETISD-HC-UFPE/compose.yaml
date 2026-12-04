@@ -3,11 +3,16 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-    container_name: framework-setisd-app
     env_file:
-      - .env
+      - ${SIGEX_ENV_FILE:-.env}
     ports:
-      - "8000:8000"
+      - "${SIGEX_HOST:-127.0.0.1}:${SIGEX_PORT:-8000}:8000"
     volumes:
-      - ./data:/app/data
+      - ${SIGEX_DATA_DIR:-./data}:/app/data
     restart: always
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/api/health', timeout=2).close()"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 10s

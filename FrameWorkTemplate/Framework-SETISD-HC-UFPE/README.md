@@ -184,3 +184,48 @@ Para se aprofundar nos padrões arquiteturais do hospital, consulte a documenta�
 ---
 
 **SETISD - Setor de TI e Saúde Digital | HC-UFPE (EBSERH)**
+
+## SIGEx-HC
+
+O fluxo operacional está documentado na [especificação do SIGEx-HC](docs/especificacao/SIGEX.md).
+Consulte os manuais da [marcadora](docs/MANUAL_MARCADORAS.md) e da [coordenação](docs/MANUAL_COORDENACAO.md).
+
+### Executar demonstração no Linux com Docker
+
+Na pasta deste README:
+
+```bash
+mkdir -p .local-demo/data
+chmod 700 .local-demo .local-demo/data
+printf 'ENV=development\nSIGEX_DEMO=1\n' > .local-demo/demo.env
+chmod 600 .local-demo/demo.env
+export SIGEX_ENV_FILE="$PWD/.local-demo/demo.env"
+export SIGEX_DATA_DIR="$PWD/.local-demo/data"
+docker compose -p sigex-demo up --build --wait -d
+curl --fail http://127.0.0.1:8000/api/health
+```
+
+Acesse `http://127.0.0.1:8000`. Contas locais: `admin/admin` (administrador), `coordenadora/coordenadora` (coordenação) e `marcadora/marcadora` (marcação). Elas só são aceitas com `ENV=development` e `SIGEX_DEMO=1`; nunca habilite essa configuração em produção. A inicialização cria somente associações de perfil ausentes e mantém desativações existentes. O volume local preserva o SQLite após reinicialização. A primeira execução começa com agenda, catálogo e solicitações vazios. Cadastre ou importe apenas exemplos sintéticos neste ambiente. O OpenAPI está em `/docs`.
+
+Para parar sem remover os dados: `docker compose -p sigex-demo down`. Para iniciar de novo, exporte novamente `SIGEX_ENV_FILE` e `SIGEX_DATA_DIR` como acima e execute `docker compose -p sigex-demo up --wait -d`.
+
+### Desenvolvimento local e validação
+
+```bash
+uv sync --frozen
+npm ci --prefix frontend
+npm run build --prefix frontend
+export ENV=development SIGEX_DEMO=1 AD_URL= POSTGRES_DSN=
+export SIGEX_TEST_DB="$(mktemp /tmp/sigex.XXXXXX.db)"
+export SQLITE_DSN="sqlite+aiosqlite:///$SIGEX_TEST_DB"
+.venv/bin/alembic upgrade head
+.venv/bin/alembic check
+.venv/bin/python -m pytest -q
+npm test --prefix frontend
+python audit_framework.py .
+.venv/bin/python -m uvicorn src.main:app --host 127.0.0.1 --port 8000
+```
+
+Para os testes originais de mock do framework, use `ENV=test` e mantenha `AD_URL` vazio. O roteiro ponta a ponta está em `tests/sigex-browser.mjs` e usa Playwright/Chromium, uma porta local e um SQLite exclusivo. Veja o cabeçalho do teste para os parâmetros e dependências. O container aplica Alembic antes de subir. Para produção, use `ENV=production`, AD configurado via LDAPS, `SIGEX_DEMO=0`, chave JWT forte, credencial somente leitura quando autorizada e armazenamento institucional criptografado. Aplique as exigências de homologação da especificação.
+
+[Relatório de entrega e evidências](docs/RELATORIO_ENTREGA.md).

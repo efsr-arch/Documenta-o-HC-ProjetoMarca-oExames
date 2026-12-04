@@ -43,7 +43,8 @@ api.interceptors.response.use(
     const authStore = useAuthStore();
 
     // Check if the error is 401 and it's not a retry request
-    if (error.response?.status === 401 && !originalRequest._retry) {
+    if (error.response?.status === 401 && originalRequest && !originalRequest._retry &&
+        !['/api/login', '/api/logout', '/api/token/refresh'].includes(originalRequest.url)) {
       if (isRefreshing) {
         return new Promise(function(resolve, reject) {
           failedQueue.push({ resolve, reject });
@@ -73,7 +74,7 @@ api.interceptors.response.use(
         return api(originalRequest);
       } catch (refreshError) {
         processQueue(refreshError, null);
-        console.error('Unable to refresh token. Logging out.', refreshError);
+        console.info('Sessão encerrada.');
         authStore.logout(router); // If refresh fails, logout the user
         return Promise.reject(refreshError);
       } finally {

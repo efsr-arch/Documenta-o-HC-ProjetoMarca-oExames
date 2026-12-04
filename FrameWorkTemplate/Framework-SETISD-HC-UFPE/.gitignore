@@ -106,3 +106,9 @@ yarn-error.log*
 
 # Gemini-specific files
 GEMINI.md
+
+# Dados operacionais locais e exportações institucionais
+.local-demo/
+*.db-shm
+*.db-wal
+_SELECT_Dados_do_Paciente*

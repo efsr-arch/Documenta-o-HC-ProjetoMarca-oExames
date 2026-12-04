@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia';
 import { ref, computed } from 'vue';
+import type { Router } from 'vue-router';
 import api from '../services/api';
 
 interface User {
@@ -15,7 +16,10 @@ interface User {
 }
 
 export const useAuthStore = defineStore('auth', () => {
-  const accessToken = ref(localStorage.getItem('accessToken') || null);
+  localStorage.removeItem('accessToken');
+  const accessToken = ref(sessionStorage.getItem('accessToken') || null);
+  const role = ref<string | null>(null);
+  const demo = ref(false);
   const user = ref<User | null>(null);
 
   const isAuthenticated = computed(() => !!accessToken.value);
@@ -26,13 +30,15 @@ export const useAuthStore = defineStore('auth', () => {
 
   function setToken(token: string) {
     accessToken.value = token;
-    localStorage.setItem('accessToken', token);
+    sessionStorage.setItem('accessToken', token);
   }
 
   function clearToken() {
     accessToken.value = null;
-    localStorage.removeItem('accessToken');
+    sessionStorage.removeItem('accessToken');
     user.value = null;
+    role.value = null;
+    demo.value = false;
   }
 
   function setUser(userData: User | null) {
@@ -47,8 +53,13 @@ export const useAuthStore = defineStore('auth', () => {
     try {
       const { data } = await api.get('/api/users/me');
       setUser(data);
+      if (data.sigex_provider) {
+        const { data: session } = await api.get('/api/sigex/session');
+        role.value = session.role;
+        demo.value = session.demo;
+      }
     } catch (error) {
-      console.error("Failed to fetch user info:", error);
+      console.info("Sessão inválida ou indisponível.");
       clearToken(); // Clear token if user info fetch fails
     }
   }
@@ -68,11 +79,11 @@ export const useAuthStore = defineStore('auth', () => {
     await fetchUser(); // Fetch user info immediately after login
   }
 
-  async function logout(router?: any) {
+  async function logout(router?: Router) {
     try {
       await api.post('/api/logout');
     } catch (error) {
-      console.error("Logout failed, but clearing token anyway.", error);
+      console.info("Sessão local encerrada.");
     } finally {
       clearToken();
       if (router) {
@@ -83,7 +94,7 @@ export const useAuthStore = defineStore('auth', () => {
 
   async function initializeAuth() {
     if (accessToken.value) {
-      // If a token exists in localStorage, validate it by fetching user info
+      // If a token exists in this tab, validate it by fetching user info
       await fetchUser();
     } else {
       // If no token, try to get a new one using the refresh token cookie
@@ -102,7 +113,9 @@ export const useAuthStore = defineStore('auth', () => {
 
   return { 
     accessToken, 
-    user, 
+    user,
+    role,
+    demo,
     isAuthenticated, 
     isAdmin, 
     login, 
