@@ -8,7 +8,6 @@ import Historico from '../views/Historico.vue';
 import Relatorios from '../views/Relatorios.vue';
 import Login from '../views/Login.vue';
 import Configuracoes from '../views/Configuracoes.vue';
-import EmConstrucao from '../views/EmConstrucao.vue';
 import Administracao from '../views/Administracao.vue';
 
 import Exemplos from '../views/Exemplos.vue';

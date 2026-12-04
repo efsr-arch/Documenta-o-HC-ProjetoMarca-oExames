@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia';
 import { computed, ref } from 'vue';
-import { solicitacoesEspera } from '../data/filaEspera';
+import { solicitacoesEspera, resumirEspera } from '../data/filaEspera';
 import { solicitacoesDemonstrativas, type SolicitacaoDemonstrativa } from '../data/filaMarcacao';
 
 export const useFilasStore = defineStore('filas', () => {
@@ -9,11 +9,7 @@ export const useFilasStore = defineStore('filas', () => {
     const idsEncaminhados = new Set(encaminhadas.value.map(item => item.id));
     return solicitacoesEspera.filter(item => !idsEncaminhados.has(item.id));
   });
-  const resumoEspera = computed(() => ({
-    total: espera.value.length,
-    maiorEspera: espera.value.reduce((maior, item) => Math.max(maior, item.diasCorridos), 0),
-    totalExames: new Set(espera.value.map(item => item.exame)).size,
-  }));
+  const resumoEspera = computed(() => resumirEspera(espera.value));
   const marcacao = computed(() => [...encaminhadas.value, ...solicitacoesDemonstrativas]);
 
   function encaminhar(id: string): boolean {

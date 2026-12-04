@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FiltroIntervaloDatas from '../components/FiltroIntervaloDatas.vue';
 import {
   ArrowPathIcon,
   ArrowUpTrayIcon,
@@ -8,8 +9,13 @@ import {
   ExclamationTriangleIcon,
   TableCellsIcon,
 } from '@heroicons/vue/24/outline';
+import { computed, reactive } from 'vue';
+import { dataNoIntervalo } from '../data/intervaloDatas';
 import Card from '../components/Card.vue';
 
+const filtros = reactive({ dataInicial: '', dataFinal: '' });
+const ultimaSincronizacao = '2026-10-27T16:42:00-03:00';
+const mostrarResumo = computed(() => dataNoIntervalo(ultimaSincronizacao, filtros));
 const indicadores = [
   { titulo: 'Registros recebidos', valor: 95, legenda: 'Total da última entrada', icone: DocumentTextIcon },
   { titulo: 'Inconsistências', valor: 5, legenda: 'Aguardam conferência', icone: ExclamationTriangleIcon },
@@ -55,7 +61,7 @@ const indicadores = [
             <div>
               <p class="text-[11px] font-bold tracking-wide text-paper-text/70 uppercase">Última sincronização</p>
               <p class="mt-1 text-sm font-semibold">
-                <time datetime="2026-10-27T16:42:00-03:00">27/10/2026 às 16:42</time> (exemplo)
+                <time :datetime="ultimaSincronizacao">27/10/2026 às 16:42</time> (exemplo)
               </p>
             </div>
             <button type="button" class="acao" disabled>
@@ -79,7 +85,14 @@ const indicadores = [
 
     <section class="space-y-2.5" aria-labelledby="resumo-entradas">
       <h2 id="resumo-entradas" class="text-sm font-bold">Resumo da última entrada <span class="font-normal text-paper-text/70">· Dados fictícios</span></h2>
-      <div class="grid gap-3.5 sm:grid-cols-3">
+      <div class="flex flex-wrap items-end gap-3">
+        <FiltroIntervaloDatas v-model:data-inicial="filtros.dataInicial" v-model:data-final="filtros.dataFinal" />
+        <button v-if="filtros.dataInicial || filtros.dataFinal" type="button"
+          class="rounded-lg border border-[#EBD2C4] px-3 py-2 text-xs font-semibold text-paper-primary"
+          @click="filtros.dataInicial = ''; filtros.dataFinal = ''">Limpar filtros</button>
+      </div>
+      <p v-if="!mostrarResumo" role="status" class="text-sm text-paper-text/70">Nenhuma entrada demonstrativa no período.</p>
+      <div v-else class="grid gap-3.5 sm:grid-cols-3">
         <Card v-for="indicador in indicadores" :key="indicador.titulo" class="painel indicador">
           <div class="flex items-center justify-between gap-2">
             <h3 class="text-xs font-bold text-paper-text/75">{{ indicador.titulo }}</h3>

@@ -1,8 +1,8 @@
 import { registrosRelatorio, type RegistroRelatorio } from '../data/relatorios';
 
-export interface FiltrosRelatorio {
-  periodo: string;
-  clinica: string;
+import { dataNoIntervalo, formatarDataCivil, type IntervaloDatas } from '../data/intervaloDatas';
+
+export interface FiltrosRelatorio extends IntervaloDatas {
   exame: string;
   marcadora: string;
 }
@@ -17,19 +17,11 @@ interface TotaisRelatorio {
 }
 
 export const filtrosIniciaisRelatorio: Readonly<FiltrosRelatorio> = {
-  periodo: '2026-10',
-  clinica: '',
+  dataInicial: '',
+  dataFinal: '',
   exame: '',
   marcadora: '',
 };
-
-const formatadorPeriodo = new Intl.DateTimeFormat('pt-BR', { month: 'long', timeZone: 'UTC' });
-
-/** Exibe o mês da base demonstrativa sem depender do fuso horário local. */
-export function formatarPeriodo(periodo: string): string {
-  const mes = formatadorPeriodo.format(new Date(`${periodo}-01T00:00:00Z`));
-  return `${mes.charAt(0).toUpperCase()}${mes.slice(1)}/${periodo.slice(0, 4)}`;
-}
 
 const formatadorDecimal = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 });
 const formatadorPercentual = new Intl.NumberFormat('pt-BR', { style: 'percent', maximumFractionDigits: 1 });
@@ -47,15 +39,13 @@ export function formatarTaxa(taxa: number | null): string {
 /** Retorna as opções da base completa, inclusive as que podem resultar em recortes vazios. */
 export function obterOpcoesRelatorio(registros: readonly RegistroRelatorio[] = registrosRelatorio) {
   return {
-    periodos: [...new Set(registros.map(({ data }) => data.slice(0, 7)))].sort().reverse(),
-    clinicas: listarOpcoes(registros, 'clinica'),
     exames: listarOpcoes(registros, 'exame'),
     marcadoras: listarOpcoes(registros, 'marcadora'),
   };
 }
 
 /** Lista valores únicos em ordem alfabética. */
-function listarOpcoes(registros: readonly RegistroRelatorio[], campo: 'clinica' | 'exame' | 'marcadora'): string[] {
+function listarOpcoes(registros: readonly RegistroRelatorio[], campo: 'exame' | 'marcadora'): string[] {
   return [...new Set(registros.map((registro) => registro[campo]))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
 }
 
@@ -80,25 +70,36 @@ function consolidar(registros: readonly RegistroRelatorio[]) {
   };
 }
 
-/** Consolida o recorte por mês da solicitação, clínica, exame e marcadora. */
+/** Agrupa os lotes do recorte em semanas a partir do primeiro registro. */
+function agruparPorSemana(registros: readonly RegistroRelatorio[]) {
+  const datas = registros.map(registro => registro.data).sort();
+  if (!datas.length) return [];
+  const primeiro = Date.parse(datas[0]);
+  const ultimo = Date.parse(datas[datas.length - 1]);
+  const diaMs = 86_400_000;
+  const semanaMs = 7 * diaMs;
+  const semanas = Array.from({ length: Math.floor((ultimo - primeiro) / semanaMs) + 1 }, (_, indice) => {
+    const inicioSemana = primeiro + indice * semanaMs;
+    const inicioIso = new Date(inicioSemana).toISOString().slice(0, 10);
+    const fimIso = new Date(Math.min(inicioSemana + 6 * diaMs, ultimo)).toISOString().slice(0, 10);
+    const descricao = formatarDataCivil(inicioIso) + ' a ' + formatarDataCivil(fimIso);
+    return { semana: indice + 1, descricao, solicitacoes: 0 };
+  });
+  for (const registro of registros) {
+    const indice = Math.floor((Date.parse(registro.data) - primeiro) / semanaMs);
+    semanas[indice].solicitacoes += registro.solicitacoes;
+  }
+  return semanas;
+}
+
+/** Consolida o recorte por intervalo da solicitação, exame e marcadora. */
 export function consultarRelatorio(filtros: FiltrosRelatorio, registros: readonly RegistroRelatorio[] = registrosRelatorio) {
   const filtrados = registros.filter((registro) =>
-    registro.data.startsWith(`${filtros.periodo}-`)
-    && (!filtros.clinica || registro.clinica === filtros.clinica)
+    dataNoIntervalo(registro.data, filtros)
     && (!filtros.exame || registro.exame === filtros.exame)
     && (!filtros.marcadora || registro.marcadora === filtros.marcadora),
   );
-  const [ano, mes] = filtros.periodo.split('-').map(Number);
-  const diasNoMes = new Date(Date.UTC(ano, mes, 0)).getUTCDate();
-  const porSemana = Array.from({ length: Math.ceil(diasNoMes / 7) }, (_, indice) => {
-    const inicio = indice * 7 + 1;
-    const fim = Math.min(inicio + 6, diasNoMes);
-    const solicitacoes = filtrados.reduce((soma, registro) => {
-      const dia = Number(registro.data.slice(8, 10));
-      return dia >= inicio && dia <= fim ? soma + registro.solicitacoes : soma;
-    }, 0);
-    return { semana: indice + 1, inicio, fim, solicitacoes };
-  });
+  const porSemana = agruparPorSemana(filtrados);
   const porExame = listarOpcoes(filtrados, 'exame').map((exame) => ({
     exame,
     ...consolidar(filtrados.filter((registro) => registro.exame === exame)),

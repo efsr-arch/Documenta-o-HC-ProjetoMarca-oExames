@@ -53,7 +53,7 @@
             <ArrowPathIcon class="h-4 w-4" />
           </div>
         </div>
-        <p class="numero">{{ kpisDemonstrativos.eventosRegistrados }}</p>
+        <p class="numero">{{ kpis.eventosRegistrados }}</p>
         <p class="legenda">Exemplo fictício</p>
       </Card>
 
@@ -65,7 +65,7 @@
             <UserGroupIcon class="h-4 w-4" />
           </div>
         </div>
-        <p class="numero">{{ kpisDemonstrativos.usuariosEmAtividade }}</p>
+        <p class="numero">{{ kpis.usuariosEmAtividade }}</p>
         <p class="legenda">Equipe autorizada</p>
       </Card>
 
@@ -77,7 +77,7 @@
             <ClockIcon class="h-4 w-4" />
           </div>
         </div>
-        <p class="numero">{{ kpisDemonstrativos.alteracoesHoje }}</p>
+        <p class="numero">{{ kpis.alteracoesHoje }}</p>
         <p class="legenda">Operações internas</p>
       </Card>
     </div>
@@ -133,6 +133,7 @@
         </label>
 
         <!-- Limpar Filtros -->
+        <FiltroIntervaloDatas v-model:data-inicial="filtros.dataInicial" v-model:data-final="filtros.dataFinal" />
         <button
           v-if="temFiltrosAtivos"
           type="button"
@@ -193,7 +194,7 @@
       <!-- Rodapé da Tabela & Paginação -->
       <div class="rodape-tabela">
         <p role="status">
-          Mostrando {{ inicio }} de {{ kpisDemonstrativos.eventosRegistrados }} solicitações
+          Mostrando {{ inicio }} de {{ kpis.eventosRegistrados }} solicitações
         </p>
 
         <nav aria-label="Paginação do histórico" class="paginacao">
@@ -334,6 +335,7 @@
 </template>
 
 <script setup lang="ts">
+import FiltroIntervaloDatas from '../components/FiltroIntervaloDatas.vue';
 import { computed, reactive, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import {
@@ -365,6 +367,8 @@ const filtros = reactive<FiltrosHistorico>({
   busca: String(route.query.busca || ''),
   tipoAcao: String(route.query.tipoAcao || ''),
   responsavel: String(route.query.responsavel || ''),
+  dataInicial: String(route.query.dataInicial || ''),
+  dataFinal: String(route.query.dataFinal || ''),
   periodo: String(route.query.periodo || ''),
 });
 
@@ -379,11 +383,21 @@ const mensagemFeedback = ref('');
 
 // Computed
 const temFiltrosAtivos = computed(() => {
-  return Boolean(filtros.busca || filtros.tipoAcao || filtros.responsavel || filtros.periodo);
+  return Boolean(filtros.busca || filtros.tipoAcao || filtros.responsavel || filtros.periodo || filtros.dataInicial || filtros.dataFinal);
 });
 
 const filtrados = computed(() => {
   return filtrarHistorico(eventosHistoricoDemonstrativos, filtros);
+});
+
+const kpis = computed(() => {
+  if (!filtros.dataInicial && !filtros.dataFinal) return kpisDemonstrativos;
+  const eventos = filtrados.value;
+  return {
+    eventosRegistrados: eventos.length,
+    usuariosEmAtividade: new Set(eventos.map(item => item.responsavel).filter(nome => nome !== 'Sistema')).size,
+    alteracoesHoje: filtrarHistorico(eventos, { ...filtros, periodo: 'hoje' }).length,
+  };
 });
 
 const totalPaginas = computed(() => {
@@ -422,6 +436,8 @@ function limparFiltros(): void {
   filtros.tipoAcao = '';
   filtros.responsavel = '';
   filtros.periodo = '';
+  filtros.dataInicial = '';
+  filtros.dataFinal = '';
   paginaAtual.value = 1;
 }
 
@@ -490,6 +506,8 @@ watch(
     if (filtros.busca) query.busca = filtros.busca;
     if (filtros.tipoAcao) query.tipoAcao = filtros.tipoAcao;
     if (filtros.responsavel) query.responsavel = filtros.responsavel;
+    if (filtros.dataInicial) query.dataInicial = filtros.dataInicial;
+    if (filtros.dataFinal) query.dataFinal = filtros.dataFinal;
     if (filtros.periodo) query.periodo = filtros.periodo;
     if (paginaAtual.value > 1) query.pagina = String(paginaAtual.value);
 
@@ -590,7 +608,7 @@ h1 {
   display: flex;
   flex-wrap: wrap;
   gap: 12px;
-  align-items: center;
+  align-items: end;
   margin-bottom: 20px;
 }
 

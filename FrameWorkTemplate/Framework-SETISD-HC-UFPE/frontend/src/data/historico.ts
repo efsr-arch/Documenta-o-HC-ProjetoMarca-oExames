@@ -1,3 +1,5 @@
+import { dataNoIntervalo, type IntervaloDatas } from './intervaloDatas';
+
 export interface DetalhesAlteracao {
   motivo?: string;
   observacao?: string;
@@ -20,7 +22,7 @@ export interface EventoHistorico {
   detalhes: DetalhesAlteracao;
 }
 
-export interface FiltrosHistorico {
+export interface FiltrosHistorico extends IntervaloDatas {
   busca: string;
   tipoAcao: string;
   responsavel: string;
@@ -295,6 +297,8 @@ export function filtrarHistorico(
   const busca = normalizar(filtros.busca).replace(/^#/, '');
 
   return itens.filter((item) => {
+    if (!dataNoIntervalo(item.dataIso, filtros)) return false;
+
     // 1. Busca textual ampla: Protocolo, Paciente, Responsável, Alteração
     if (busca) {
       const conteudoBusca = normalizar(

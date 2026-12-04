@@ -1,11 +1,13 @@
-import { formatarEspera, formatarPeriodo, type FiltrosRelatorio, type ResumoRelatorio } from './relatoriosService';
+import { formatarEspera, type FiltrosRelatorio, type ResumoRelatorio } from './relatoriosService';
+
+import { formatarDataCivil } from '../data/intervaloDatas';
 
 /** Serializa o recorte aplicado em CSV, com separador adequado aos decimais em pt-BR. */
 export function criarCsvRelatorio(filtros: FiltrosRelatorio, resumo: ResumoRelatorio): string {
   const linhas = [
     ['Relatório demonstrativo SIGEx-HC'],
-    ['Período', formatarPeriodo(filtros.periodo)],
-    ['Clínica', filtros.clinica || 'Todas'],
+    ...(filtros.dataInicial ? [['Data inicial', formatarDataCivil(filtros.dataInicial)]] : []),
+    ...(filtros.dataFinal ? [['Data final', formatarDataCivil(filtros.dataFinal)]] : []),
     ['Exame', filtros.exame || 'Todos'],
     ['Marcadora', filtros.marcadora || 'Todas'],
     [],
@@ -29,7 +31,7 @@ export function baixarCsvRelatorio(filtros: FiltrosRelatorio, resumo: ResumoRela
   const url = URL.createObjectURL(arquivo);
   const link = document.createElement('a');
   link.href = url;
-  link.download = `sigex-relatorio-demonstrativo-${filtros.periodo}.csv`;
+  link.download = 'sigex-relatorio-demonstrativo.csv';
   document.body.appendChild(link);
   link.click();
   link.remove();

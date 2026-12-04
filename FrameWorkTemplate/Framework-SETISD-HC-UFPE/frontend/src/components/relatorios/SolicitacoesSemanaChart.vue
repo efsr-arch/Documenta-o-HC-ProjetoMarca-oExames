@@ -20,15 +20,15 @@
       <polyline :points="linha" fill="none" stroke="#8F252B" stroke-width="3" stroke-linejoin="round" />
       <g v-for="ponto in pontos" :key="ponto.semana">
         <circle :cx="ponto.x" :cy="ponto.y" r="4" fill="#8F252B">
-          <title>Dias {{ ponto.inicio }} a {{ ponto.fim }} · {{ ponto.solicitacoes }} solicitações</title>
+          <title>{{ ponto.descricao }} · {{ ponto.solicitacoes }} solicitações</title>
         </circle>
-        <text :x="ponto.x" y="162" text-anchor="middle" class="fill-[#776A63] text-[11px]">
+        <text v-if="(ponto.semana - 1) % Math.ceil(pontos.length / 6) === 0" :x="ponto.x" y="162" text-anchor="middle" class="fill-[#776A63] text-[11px]">
           Sem {{ ponto.semana }}
         </text>
       </g>
     </svg>
 
-    <p class="mt-3 text-xs text-[#776A63]">Acompanhamento do volume de solicitações no mês selecionado.</p>
+    <p class="mt-3 text-xs text-[#776A63]">Acompanhamento do volume de solicitações no período selecionado.</p>
   </section>
 </template>
 
@@ -56,6 +56,6 @@ const pontos = computed(() => props.semanas.map((semana, indice) => ({
 })));
 const linha = computed(() => pontos.value.map(({ x, y }) => `${x},${y}`).join(' '));
 const descricao = computed(() => `Solicitações por semana. ${props.semanas.map(
-  ({ inicio, fim, solicitacoes }) => `Dias ${inicio} a ${fim}: ${solicitacoes}`,
+  ({ descricao, solicitacoes }) => `${descricao}: ${solicitacoes}`,
 ).join('. ')}.`);
 </script>

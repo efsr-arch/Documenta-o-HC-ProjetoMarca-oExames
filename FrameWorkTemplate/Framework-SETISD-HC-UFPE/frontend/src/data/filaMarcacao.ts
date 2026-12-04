@@ -1,3 +1,5 @@
+import { dataNoIntervalo, type IntervaloDatas } from './intervaloDatas';
+
 export interface SolicitacaoDemonstrativa {
   id: string;
   paciente: string;
@@ -23,7 +25,7 @@ export const solicitacoesDemonstrativas: SolicitacaoDemonstrativa[] = [
   { id: '000145', paciente: 'Paciente 012', exame: 'Tomografia', clinica: 'Oncologia', data: '2026-10-27', situacao: 'Em análise', responsavel: 'Marcadora A' },
 ];
 
-export interface FiltrosFila {
+export interface FiltrosFila extends IntervaloDatas {
   busca: string;
   exame: string;
   clinica: string;
@@ -34,13 +36,14 @@ function normalizar(texto: string): string {
   return texto.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('pt-BR').trim();
 }
 
-export function filtrarSolicitacoes<T extends Pick<SolicitacaoDemonstrativa, 'id' | 'paciente' | 'exame' | 'clinica' | 'situacao'>>(
+export function filtrarSolicitacoes<T extends Pick<SolicitacaoDemonstrativa, 'id' | 'paciente' | 'exame' | 'clinica' | 'situacao' | 'data'>>(
   itens: readonly T[],
   filtros: FiltrosFila,
 ): T[] {
   const busca = normalizar(filtros.busca).replace(/^#/, '');
   return itens.filter((item) =>
     normalizar(item.paciente + ' ' + item.id).includes(busca)
+    && dataNoIntervalo(item.data, filtros)
     && (!filtros.exame || item.exame === filtros.exame)
     && (!filtros.clinica || item.clinica === filtros.clinica)
     && (!filtros.situacao || item.situacao === filtros.situacao)

@@ -31,6 +31,7 @@
           <label><span>Exame</span><select v-model="filtros.exame"><option value="">Todos os exames</option><option v-for="exame in exames" :key="exame">{{ exame }}</option></select></label>
           <label><span>Clínica</span><select v-model="filtros.clinica"><option value="">Todas as clínicas</option><option v-for="clinica in clinicas" :key="clinica">{{ clinica }}</option></select></label>
           <label><span>Situação</span><select v-model="filtros.situacao"><option value="">Todas as situações</option><option>Pendente</option><option>Em análise</option></select></label>
+          <FiltroIntervaloDatas v-model:data-inicial="filtros.dataInicial" v-model:data-final="filtros.dataFinal" />
           <button type="button" class="acao limpar" @click="limparFiltros">Limpar filtros</button>
         </form>
 
@@ -94,6 +95,7 @@
 </template>
 
 <script setup lang="ts">
+import FiltroIntervaloDatas from '../components/FiltroIntervaloDatas.vue';
 import { computed, reactive, ref, watch } from 'vue';
 import { useRoute, useRouter, RouterLink } from 'vue-router';
 import { ClipboardDocumentListIcon, ClockIcon, MagnifyingGlassIcon } from '@heroicons/vue/24/outline';
@@ -104,7 +106,10 @@ import { useFilasStore } from '../stores/filas';
 const filas = useFilasStore();
 const route = useRoute();
 const router = useRouter();
-const filtros = reactive({ busca: String(route.query.busca || ''), exame: String(route.query.exame || ''), clinica: String(route.query.clinica || ''), situacao: String(route.query.situacao || '') });
+const filtros = reactive({
+  dataInicial: String(route.query.dataInicial || ''),
+  dataFinal: String(route.query.dataFinal || ''),
+  busca: String(route.query.busca || ''), exame: String(route.query.exame || ''), clinica: String(route.query.clinica || ''), situacao: String(route.query.situacao || '') });
 const pagina = ref(Math.max(1, Number(route.query.pagina) || 1));
 const tamanhoPagina = 6;
 const exames = computed(() => [...new Set(filas.marcacao.map(item => item.exame))].sort());
@@ -126,7 +131,7 @@ function formatarData(data: string): string {
   return data.split('-').reverse().join('/');
 }
 function limparFiltros(): void {
-  Object.assign(filtros, { busca: '', exame: '', clinica: '', situacao: '' });
+  Object.assign(filtros, { dataInicial: '', dataFinal: '', busca: '', exame: '', clinica: '', situacao: '' });
 }
 watch(filtros, () => { pagina.value = 1; });
 watch([filtros, pagina], () => {
