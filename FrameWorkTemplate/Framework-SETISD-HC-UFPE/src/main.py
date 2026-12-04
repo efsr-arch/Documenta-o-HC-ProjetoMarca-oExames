@@ -10,6 +10,10 @@ from dotenv import load_dotenv
 load_dotenv()
 
 from .resources.database import DatabaseManager, Base
+from .config import settings
+from .models.sigex import Membership
+from .providers.implementations.sigex_local import audit, demo_enabled, write_transaction
+from .auth.auth import MockAuthProvider
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -28,12 +32,35 @@ async def lifespan(app: FastAPI):
     app_dsn = os.getenv("SQLITE_DSN") or os.getenv("APP_DB_URL") or "sqlite+aiosqlite:///data/app.db"
     os.makedirs("data", exist_ok=True)
     app.state.app_db = DatabaseManager(app_dsn)
-    print(f"App SQLite connection pool initialized ({app_dsn}).")
+    print("App SQLite connection pool initialized.")
 
     # Create tables for App DB (if they don't exist) - for development only, Alembic handles this in production
-    async with app.state.app_db.engine.begin() as conn:
-        await conn.run_sync(Base.metadata.create_all)
-    print("App SQLite tables checked/created.")
+    if settings.ENV != "production":
+        async with app.state.app_db.engine.begin() as conn:
+            await conn.run_sync(Base.metadata.create_all)
+
+    # Cria somente associações ausentes. Isso pode ser repetido em cada inicialização
+    # sem apagar dados nem reativar contas que a administração desabilitou.
+    if demo_enabled():
+        async for db in app.state.app_db.get_session():
+            async with write_transaction(db):
+                for username, (_password, role) in MockAuthProvider.DEMO_ACCOUNTS.items():
+                    if await db.get(Membership, username) is None:
+                        db.add(Membership(username=username, role=role, active=True))
+                        await audit(
+                            db, {"sub": "sistema"}, "PERFIL_DEMO_INICIAL",
+                            f"usuario:{username}", after={"role": role, "active": True},
+                            category="SEGURANCA",
+                        )
+
+    bootstrap = os.getenv("SIGEX_BOOTSTRAP_ADMIN", "").strip().lower()
+    if bootstrap and not os.getenv("SIGEX_DEMO") == "1":
+        async for db in app.state.app_db.get_session():
+            async with write_transaction(db):
+                if not await db.get(Membership, bootstrap):
+                    db.add(Membership(username=bootstrap, role="administrador", active=True))
+                    await audit(db, {"sub": "sistema"}, "PERFIL_INICIAL", f"usuario:{bootstrap}",
+                                after={"role": "administrador"}, category="SEGURANCA")
 
     yield
 
@@ -57,12 +84,12 @@ app = FastAPI(
 )
 
 # Configuração de CORS (Cross-Origin Resource Sharing)
-raw_origins = os.getenv("ALLOWED_ORIGINS", "*")
+raw_origins = os.getenv("ALLOWED_ORIGINS", "")
 allowed_origins = [origin.strip() for origin in raw_origins.split(",") if origin.strip()]
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=allowed_origins if allowed_origins else ["*"],
+    allow_origins=[origin for origin in allowed_origins if origin != "*"],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -88,9 +115,9 @@ async def validation_exception_handler(request, exc: RequestValidationError):
     errors = exc.errors()
     if errors:
         first_err = errors[0]
-        field = first_err.get("loc", [])[-1] if first_err.get("loc") else "campo"
-        msg = first_err.get("msg", "Valor inválido")
-        detail_msg = f"Erro de validação no campo '{field}': {msg}"
+        loc = first_err.get("loc") or ()
+        field = loc[1] if len(loc) > 1 and str(loc[1]).isidentifier() else "dados enviados"
+        detail_msg = f"Valor inválido em {field}."
     else:
         detail_msg = "Dados de requisição inválidos."
 
@@ -109,11 +136,15 @@ if os.path.exists(assets_dir):
 if os.path.exists(static_dir):
     app.mount("/static", StaticFiles(directory=static_dir), name="static")
 # Roteadores da API
-from .routers import paciente, auth, admin, health
+from .routers import admin, auth, health, paciente, sigex_intake, sigex_management, sigex_workflow
 app.include_router(health.router)
-app.include_router(paciente.router)
+if settings.ENV != "production":
+    app.include_router(paciente.router)
 app.include_router(auth.router)
 app.include_router(admin.router)
+app.include_router(sigex_management.router)
+app.include_router(sigex_intake.router)
+app.include_router(sigex_workflow.router)
 
 @app.get("/{full_path:path}")
 async def serve_frontend(full_path: str):

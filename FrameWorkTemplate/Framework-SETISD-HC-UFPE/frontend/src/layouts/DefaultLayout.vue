@@ -3,7 +3,7 @@
     <!-- Mobile Menu Header -->
     <div class="bg-paper-sidebar text-gray-100 flex justify-between md:hidden shrink-0">
       <router-link to="/" class="block p-4 text-white font-bold">{{ SYSTEM_TITLE }}</router-link>
-      <button @click="sidebarOpen = !sidebarOpen" class="p-4 focus:outline-none focus:bg-paper-active-link">
+      <button @click="sidebarOpen = !sidebarOpen" aria-label="Menu principal" :aria-expanded="sidebarOpen" class="p-4 focus:outline-none focus:bg-paper-active-link">
         <Bars3Icon class="h-6 w-6" />
       </button>
     </div>
@@ -19,6 +19,7 @@
       <div>
         <!-- Clique em "Nome do Sistema" recolhe/expande a barra lateral -->
         <div 
+          role="button" tabindex="0" @keydown.enter.prevent="toggleSidebar" @keydown.space.prevent="toggleSidebar"
           @click="toggleSidebar" 
           title="Clique para recolher / expandir o menu"
           class="cursor-pointer text-white px-2 mb-6 hover:opacity-95 transition duration-150"
@@ -45,7 +46,7 @@
         <!-- Navegação principal do SIGEx-HC -->
         <nav class="space-y-1.5">
           <router-link
-            v-for="item in menuItems"
+            v-for="item in visibleMenu"
             :key="item.path"
             :to="item.path"
             active-class=""
@@ -74,8 +75,8 @@
 
       <!-- Rodapé de Versão da Sidebar -->
       <div v-if="!isCollapsed" class="px-3 pt-3 pb-2 border-t border-white/10 text-xs text-white/70 mt-auto truncate transition-opacity duration-200">
-        <p class="font-semibold text-white/90 truncate">HC-UFPE · Ambiente de demonstração</p>
-        <p class="text-[11px] text-white/60 truncate">Proposta visual v{{ APP_VERSION }} - 2026</p>
+        <p class="font-semibold text-white/90 truncate">{{ authStore.demo ? 'HC-UFPE · Demonstração' : 'HC-UFPE · SIGEx-HC' }}</p>
+        <p class="text-[11px] text-white/60 truncate">Versão v{{ APP_VERSION }}</p>
       </div>
       <div v-else class="px-2 pt-3 pb-1 border-t border-white/10 text-[10px] text-center text-white/60 mt-auto">
         v{{ APP_VERSION }}
@@ -94,17 +95,7 @@
           <p class="text-xs text-stone-500 leading-tight">Aplicação interna / Gestão de exames</p>
         </div>
         <div class="flex items-center gap-3">
-          <span class="hidden sm:inline-flex items-center px-3 py-1 rounded-full text-[11px] font-bold tracking-wider text-[#8F252B] bg-[#F7E8DF] border border-[#EBD2C4]">
-            PROTÓTIPO VISUAL
-          </span>
-          <button
-            type="button"
-            class="p-2 text-stone-500 hover:text-[#8F252B] hover:bg-[#F7E8DF] rounded-full transition-colors"
-            title="Hospital das Clínicas da UFPE / EBSERH"
-            aria-label="Atendimento Hospitalar"
-          >
-            <HeartIcon class="h-5 w-5" />
-          </button>
+
           <ProfileDropdown />
         </div>
       </header>
@@ -118,7 +109,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, watch } from 'vue';
+import { ref, watch, computed } from 'vue';
 import { useRoute } from 'vue-router';
 import {
   HomeIcon,
@@ -129,9 +120,9 @@ import {
   Cog6ToothIcon,
   CubeTransparentIcon,
   Bars3Icon,
-  HeartIcon,
   ArrowPathIcon,
 } from '@heroicons/vue/24/outline';
+import { useAuthStore } from '../stores/auth';
 import ProfileDropdown from '../components/ProfileDropdown.vue';
 import { APP_VERSION, SYSTEM_TITLE } from '../config/version';
 
@@ -139,6 +130,7 @@ const sidebarOpen = ref(false);
 const isCollapsed = ref(false);
 
 const route = useRoute();
+const authStore = useAuthStore();
 
 const menuItems = [
   {
@@ -177,6 +169,14 @@ const menuItems = [
     icon: Cog6ToothIcon,
   },
 ];
+
+const visibleMenu = computed(() => menuItems
+  .filter(item => {
+    if (authStore.role === 'administrador') return ['/visao-geral', '/administracao', '/historico'].includes(item.path);
+    return item.path !== '/relatorios' || authStore.role === 'coordenadora';
+  })
+  .map(item => item.path === '/administracao' && authStore.role === 'marcadora'
+    ? {...item, label: 'Agendas e vagas'} : item));
 
 const toggleSidebar = () => {
   isCollapsed.value = !isCollapsed.value;

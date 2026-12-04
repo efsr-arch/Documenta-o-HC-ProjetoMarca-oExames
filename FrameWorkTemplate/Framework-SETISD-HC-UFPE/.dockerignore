@@ -12,5 +12,6 @@ frontend/dist
 src/static/dist
 .env
 .env.local
-data/*.db
+data/
+**/_SELECT_Dados_do_Paciente*
 tests

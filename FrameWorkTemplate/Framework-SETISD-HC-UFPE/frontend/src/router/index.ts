@@ -1,15 +1,12 @@
 import { createRouter, createWebHistory, NavigationGuardNext } from 'vue-router';
 import { useAuthStore } from '../stores/auth';
-import VisaoGeral from '../views/VisaoGeral.vue';
-import FilaMarcacao from '../views/FilaMarcacao.vue';
-import FilaEspera from '../views/FilaEspera.vue';
-import EntradasSolicitacoes from '../views/EntradasSolicitacoes.vue';
-import Historico from '../views/Historico.vue';
-import Relatorios from '../views/Relatorios.vue';
+import SigexQueue from '../views/SigexQueue.vue';
+import SigexItem from '../views/SigexItem.vue';
+import SigexIntake from '../views/SigexIntake.vue';
+import SigexMonitor from '../views/SigexMonitor.vue';
+import SigexAdmin from '../views/SigexAdmin.vue';
 import Login from '../views/Login.vue';
 import Configuracoes from '../views/Configuracoes.vue';
-import EmConstrucao from '../views/EmConstrucao.vue';
-import Administracao from '../views/Administracao.vue';
 
 import Exemplos from '../views/Exemplos.vue';
 import Pacientes from '../views/Pacientes.vue';
@@ -28,49 +25,49 @@ const routes = [
   {
     path: '/visao-geral',
     name: 'Visão Geral',
-    component: VisaoGeral,
+    component: SigexMonitor,
     meta: { requiresAuth: true },
   },
   {
     path: '/fila-marcacao',
     name: 'Fila de Marcação',
-    component: FilaMarcacao,
+    component: SigexQueue,
     meta: { requiresAuth: true },
   },
   {
     path: '/fila-espera',
     name: 'Fila de Espera',
-    component: FilaEspera,
+    component: SigexQueue,
     meta: { requiresAuth: true },
   },
   {
     path: '/solicitacoes/:id',
     name: 'Detalhes da Solicitação',
-    component: FilaMarcacao,
+    component: SigexItem,
     meta: { requiresAuth: true },
   },
   {
     path: '/entradas',
     name: 'Entradas de Solicitações',
-    component: EntradasSolicitacoes,
+    component: SigexIntake,
     meta: { requiresAuth: true },
   },
   {
     path: '/historico',
     name: 'Histórico',
-    component: Historico,
+    component: SigexMonitor,
     meta: { requiresAuth: true },
   },
   {
     path: '/relatorios',
     name: 'Relatórios',
-    component: Relatorios,
+    component: SigexMonitor,
     meta: { requiresAuth: true },
   },
   {
     path: '/administracao',
     name: 'Administração',
-    component: Administracao,
+    component: SigexAdmin,
     meta: { requiresAuth: true },
   },
 

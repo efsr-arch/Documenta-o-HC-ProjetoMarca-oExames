@@ -21,7 +21,9 @@ async def registrar_auditoria(
     recurso: str,
     dados_anteriores: Optional[Any] = None,
     dados_novos: Optional[Any] = None,
-    ip_origem: Optional[str] = None
+    ip_origem: Optional[str] = None,
+    *,
+    commit: bool = True,
 ) -> AuditLog:
     """
     Registra um evento de auditoria no banco de dados local da aplicação.
@@ -66,6 +68,8 @@ async def registrar_auditoria(
         )
 
         db.add(log_entry)
+        if not commit:
+            return log_entry
         await db.commit()
         await db.refresh(log_entry)
 

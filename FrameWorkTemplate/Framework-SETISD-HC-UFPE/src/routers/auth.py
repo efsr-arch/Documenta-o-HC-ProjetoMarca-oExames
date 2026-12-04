@@ -5,6 +5,7 @@ from fastapi.security import OAuth2PasswordRequestForm
 from starlette.concurrency import run_in_threadpool
 
 from ..auth.auth import auth_handler, JWT_EXP_HOURS, REFRESH_TOKEN_EXP_DAYS
+from ..models.sigex import Membership
 from ..resources.database import get_app_db_session
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -24,16 +25,21 @@ async def login(
         user = await run_in_threadpool(auth_handler.authenticate_user, form_data.username, form_data.password)
     except HTTPException as e:
         raise e
-    except Exception as e:
-        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=f"An unexpected error occurred: {e}")
+    except Exception:
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Não foi possível autenticar.")
 
-    access_token_expires = timedelta(minutes=15) if remember_me else timedelta(hours=JWT_EXP_HOURS)
+    if user.get("sigex_provider") in {"ok_ad", "demo"}:
+        membership = await db.get(Membership, user["username"].lower())
+        if membership is None or not membership.active:
+            raise HTTPException(403, "Conta sem perfil ativo no SIGEx-HC.")
+
+    access_token_expires = timedelta(minutes=30) if user.get("sigex_provider") else (timedelta(minutes=15) if remember_me else timedelta(hours=JWT_EXP_HOURS))
     access_token = auth_handler.create_access_token(
        data=user,
        expires_delta=access_token_expires
    )
 
-    if remember_me:
+    if remember_me and not user.get("sigex_provider"):
         refresh_token = await auth_handler.create_refresh_token(user_id=user["username"], groups=user["groups"], db=db)
         response.set_cookie(
             key="refresh_token",

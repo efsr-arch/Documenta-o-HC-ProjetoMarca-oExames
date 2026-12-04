@@ -45,16 +45,10 @@ class Settings:
     def validate_config(cls):
         """Valida a integridade das configurações e dispara avisos de segurança."""
         if cls.ENV == "production":
-            if "change-in-production" in cls.JWT_SECRET or "SUA_CHAVE_SECRETA" in cls.JWT_SECRET:
-                logger.error(
-                    "❌ ERRO CRÍTICO DE SEGURANÇA: A variável 'JWT_SECRET' está usando a chave padrão. "
-                    "Altere para uma chave secreta aleatória forte no arquivo .env antes de rodar em produção!"
-                )
-            if not cls.AD_URL:
-                logger.warning(
-                    "⚠️ AVISO: Variável 'AD_URL' não definida em produção. "
-                    "O sistema está operando no modo Mock de desenvolvimento."
-                )
+            if len(cls.JWT_SECRET) < 32 or "change-in-production" in cls.JWT_SECRET or "SUA_CHAVE_SECRETA" in cls.JWT_SECRET:
+                raise RuntimeError("JWT_SECRET forte é obrigatório em produção.")
+            if not cls.AD_URL.lower().startswith("ldaps://") or os.getenv("SIGEX_DEMO") == "1":
+                raise RuntimeError("Configure Active Directory via LDAPS e desative a demonstração em produção.")
         logger.info(f"Configurações carregadas com sucesso. Ambiente: '{cls.ENV.upper()}'")
 
 

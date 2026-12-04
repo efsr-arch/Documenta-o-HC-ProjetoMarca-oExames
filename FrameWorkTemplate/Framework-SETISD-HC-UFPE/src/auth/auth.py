@@ -1,9 +1,12 @@
 import os
 import jwt
-from ldap3 import Server, Connection, ALL, SUBTREE, SIMPLE
+from ldap3 import Server, Connection, ALL, SUBTREE, SIMPLE, Tls
 import re
 import secrets
-from datetime import datetime, timedelta
+import ssl
+from hmac import compare_digest
+from ldap3.utils.conv import escape_filter_chars
+from datetime import UTC, datetime, timedelta
 from abc import ABC, abstractmethod
 from fastapi import Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordBearer
@@ -17,7 +20,10 @@ from ..models.refresh_token import RefreshToken
 load_dotenv()
 
 # --- Configurações --- 
-JWT_SECRET = os.getenv("JWT_SECRET", "super-secret-key-change-in-production")
+# Em desenvolvimento, o processo gera uma chave efêmera se não houver uma adequada.
+JWT_SECRET = os.getenv("JWT_SECRET", "")
+if len(JWT_SECRET) < 32 or "change-in-production" in JWT_SECRET or "SUA_CHAVE_SECRETA" in JWT_SECRET:
+    JWT_SECRET = secrets.token_urlsafe(48)
 JWT_EXP_HOURS = int(os.getenv("JWT_EXP_HOURS", 24))
 REFRESH_TOKEN_EXP_DAYS = int(os.getenv("REFRESH_TOKEN_EXP_DAYS", 30))
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/login")
@@ -36,24 +42,33 @@ class AuthProviderInterface(ABC):
 
 class MockAuthProvider(AuthProviderInterface):
     """Provedor de autenticação mock para desenvolvimento offline."""
+    DEMO_ACCOUNTS = {
+        "admin": ("admin", "administrador"),
+        "coordenadora": ("coordenadora", "coordenadora"),
+        "marcadora": ("marcadora", "marcadora"),
+    }
+
     def authenticate_user(self, username, password) -> dict:
-        print("--- Using Mock Authentication ---")
-        if username == "admin" and password == "admin":
-            print(f"Authentication successful for mock user: {username}")
-            # O nome do grupo que o frontend usa para identificar administradores
-            admin_group = "GLO-SEC-HCPE-SETISD"
-            return {
-                "username": "admin",
-                "displayName": ["Mock Admin"],
-                "groups": [admin_group, "Users"],
-                "email": "admin@mock.com"
-            }
-        else:
-            print(f"Authentication failed for mock user: {username}")
-            raise HTTPException(
-                status_code=status.HTTP_401_UNAUTHORIZED, 
-                detail="Invalid mock credentials"
-            )
+        login = username.strip().lower()
+        # Contas fixas existem apenas na demonstração local explicitamente habilitada.
+        # A autorização também exige a associação ativa persistida no banco.
+        if (os.getenv("ENV", "development").lower() == "development"
+                and os.getenv("SIGEX_DEMO") == "1"
+                and login in self.DEMO_ACCOUNTS):
+            expected, _role = self.DEMO_ACCOUNTS[login]
+            if password and compare_digest(password.encode(), expected.encode()):
+                admin_group = "GLO-SEC-HCPE-SETISD" if login == "admin" else None
+                return {
+                    "username": login,
+                    "displayName": ["Administrador SIGEx" if login == "admin" else login.title()],
+                    "groups": [admin_group, "Users"] if admin_group else [],
+                    "email": f"{login}@demo.invalid",
+                    "sigex_provider": "demo",
+                }
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid mock credentials",
+        )
 
     def search_user(self, username: str) -> dict:
         """Busca simulada de usuário no AD para desenvolvimento/teste."""
@@ -144,9 +159,8 @@ class ActiveDirectoryAuthProvider(AuthProviderInterface):
             raise RuntimeError("Active Directory is not configured. Check .env file.")
 
     def authenticate_user(self, username, password) -> dict:
-        print(f"--- Starting AD Authentication (ldap3) for user: {username} ---")
         try:
-            server = Server(self.ad_url, get_info=ALL)
+            server = Server(self.ad_url, get_info=ALL, tls=Tls(validate=ssl.CERT_REQUIRED), connect_timeout=5)
             user_bind_dn = f"EBSERHNET\\{username}"
             
             # Autenticação inicial (Bind)
@@ -161,7 +175,7 @@ class ActiveDirectoryAuthProvider(AuthProviderInterface):
                 search_conn = Connection(server, user=self.ad_bind_user, password=self.ad_bind_password, authentication=SIMPLE, check_names=True, raise_exceptions=True)
                 search_conn.bind()
 
-            search_filter = f"(&(objectClass=user)(sAMAccountName={username}))"
+            search_filter = f"(&(objectClass=user)(sAMAccountName={escape_filter_chars(username)}))"
             search_conn.search(self.ad_basedn, search_filter, search_scope=SUBTREE, attributes=['*'])
 
             if not search_conn.entries:
@@ -209,7 +223,6 @@ class ActiveDirectoryAuthProvider(AuthProviderInterface):
                 search_conn.unbind()
             conn.unbind()
             
-            print(f"--- AD Authentication successful for user: {username}. ---")
             return user_info
 
         except Exception as e:
@@ -220,20 +233,19 @@ class ActiveDirectoryAuthProvider(AuthProviderInterface):
             elif "server not available" in error_str.lower():
                 raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="AD server is down or unreachable")
             else:
-                raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=f"AD error: {e}")
+                raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Falha na autenticação institucional.")
 
     def search_user(self, username: str) -> dict:
         """Busca dados de um usuário no AD pelo login (sAMAccountName) sem efetuar login dele."""
-        print(f"--- Searching AD User info (ldap3) for: {username} ---")
         try:
-            server = Server(self.ad_url, get_info=ALL)
+            server = Server(self.ad_url, get_info=ALL, tls=Tls(validate=ssl.CERT_REQUIRED), connect_timeout=5)
             if self.ad_bind_user and self.ad_bind_password:
                 conn = Connection(server, user=self.ad_bind_user, password=self.ad_bind_password, authentication=SIMPLE, check_names=True, raise_exceptions=True)
             else:
                 conn = Connection(server, authentication=SIMPLE, check_names=True, raise_exceptions=True)
             
             conn.bind()
-            search_filter = f"(&(objectClass=user)(sAMAccountName={username}))"
+            search_filter = f"(&(objectClass=user)(sAMAccountName={escape_filter_chars(username)}))"
             conn.search(self.ad_basedn, search_filter, search_scope=SUBTREE, attributes=['displayName', 'mail', 'department', 'title', 'sAMAccountName'])
 
             if not conn.entries:
@@ -260,10 +272,9 @@ class ActiveDirectoryAuthProvider(AuthProviderInterface):
                 "department": department
             }
         except Exception as e:
-            print(f"Error searching AD for user {username}: {e}")
             raise HTTPException(
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-                detail=f"Falha ao consultar Active Directory: {e}"
+                detail="Falha ao consultar Active Directory."
             )
 
 # --- AuthHandler Principal ---
@@ -275,12 +286,17 @@ class AuthHandler:
         if ad_url and "ad.domain.local" not in ad_url:
             print("INFO: Using Active Directory authentication.")
             self.provider: AuthProviderInterface = ActiveDirectoryAuthProvider()
+        elif os.getenv("ENV", "development").lower() == "production":
+            raise RuntimeError("Configure o Active Directory para produção.")
         else:
             print("WARNING: AD environment variables not found or template default. Using Mock authentication.")
             self.provider: AuthProviderInterface = MockAuthProvider()
 
     def authenticate_user(self, username, password):
-        return self.provider.authenticate_user(username, password)
+        user = self.provider.authenticate_user(username, password)
+        if isinstance(self.provider, ActiveDirectoryAuthProvider):
+            user["sigex_provider"] = "ok_ad"
+        return user
 
     def search_ad_user(self, username: str) -> dict:
         return self.provider.search_user(username)
@@ -291,7 +307,7 @@ class AuthHandler:
             to_encode['sub'] = to_encode['username']
         
         # Use o tempo Unix (timestamp) para garantir serialização JSON
-        expire = datetime.utcnow() + (expires_delta or timedelta(hours=JWT_EXP_HOURS))
+        expire = datetime.now(UTC) + (expires_delta or timedelta(hours=JWT_EXP_HOURS))
         to_encode.update({"exp": int(expire.timestamp())})
         
         if not JWT_SECRET:
@@ -300,7 +316,7 @@ class AuthHandler:
 
     async def create_refresh_token(self, user_id: str, groups: list, db: AsyncSession) -> str:
         refresh_token_string = secrets.token_urlsafe(64)
-        expires_at = datetime.utcnow() + timedelta(days=REFRESH_TOKEN_EXP_DAYS)
+        expires_at = datetime.now(UTC).replace(tzinfo=None) + timedelta(days=REFRESH_TOKEN_EXP_DAYS)
         new_refresh_token = RefreshToken(user_id=user_id, token=refresh_token_string, groups=groups, expires_at=expires_at)
         db.add(new_refresh_token)
         await db.commit()
@@ -310,7 +326,7 @@ class AuthHandler:
         stmt = select(RefreshToken).where(RefreshToken.token == refresh_token)
         result = await db.execute(stmt)
         token_obj = result.scalar_one_or_none()
-        if not token_obj or token_obj.expires_at < datetime.utcnow():
+        if not token_obj or token_obj.expires_at < datetime.now(UTC).replace(tzinfo=None):
             raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid or expired refresh token")
         return token_obj
 
