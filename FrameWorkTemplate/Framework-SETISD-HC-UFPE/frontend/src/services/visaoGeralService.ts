@@ -115,7 +115,10 @@ export function resumirFilasNoIntervalo(
 ): VisaoGeralResumo {
   const itens = filas.filter(item => dataNoIntervalo(item.data, intervalo));
   const clinicas = new Map<string, number>();
-  for (const item of itens) clinicas.set(item.clinica, (clinicas.get(item.clinica) ?? 0) + 1);
+  for (const item of itens) {
+    const clinica = item.clinica || 'Não informada';
+    clinicas.set(clinica, (clinicas.get(clinica) ?? 0) + 1);
+  }
   const pendentes = itens.filter(item => item.situacao === 'Pendente').length;
   const aguardando = itens.filter(item => item.situacao === 'Aguardando vaga').length;
   const analise = itens.filter(item => item.situacao === 'Em análise').length;

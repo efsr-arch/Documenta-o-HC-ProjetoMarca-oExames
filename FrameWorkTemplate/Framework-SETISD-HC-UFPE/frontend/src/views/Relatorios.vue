@@ -6,7 +6,7 @@
           SIGEX-HC / GESTÃO DE EXAMES
         </p>
         <h1 class="mt-0.5 text-2xl font-bold tracking-tight text-paper-text md:text-3xl">Relatórios</h1>
-        <p class="mt-1 text-sm text-[#66615B]">Indicadores operacionais de marcação e acompanhamento dos exames.</p>
+        <p class="mt-1 text-sm text-[#66615B]">Indicadores de marcação e acompanhamento calculados a partir de lotes demonstrativos.</p>
       </div>
       <Button type="button" :disabled="!resumo.totais.solicitacoes" @click="exportarRelatorio">
         <template #icon>

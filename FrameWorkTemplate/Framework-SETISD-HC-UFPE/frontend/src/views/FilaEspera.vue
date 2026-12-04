@@ -118,19 +118,7 @@
 
       <div class="rodape-tabela">
         <p role="status">Mostrando {{ itensPagina.length }} de {{ filtradas.length }} solicitações</p>
-        <nav v-if="filtradas.length" aria-label="Paginação da fila de espera" class="paginacao">
-          <button type="button" class="acao" :disabled="pagina === 1" aria-label="Página anterior" @click="pagina--">‹</button>
-          <button
-            v-for="numero in totalPaginas"
-            :key="numero"
-            type="button"
-            class="acao"
-            :aria-current="pagina === numero ? 'page' : undefined"
-            :aria-label="'Página ' + numero"
-            @click="pagina = numero"
-          >{{ numero }}</button>
-          <button type="button" class="acao" :disabled="pagina === totalPaginas" aria-label="Próxima página" @click="pagina++">›</button>
-        </nav>
+        <PaginacaoTabela v-if="filtradas.length" v-model:pagina="pagina" :total="totalPaginas" rotulo="Paginação da fila de espera" />
       </div>
     </Card>
 
@@ -164,6 +152,7 @@
 </template>
 
 <script setup lang="ts">
+import PaginacaoTabela from '../components/PaginacaoTabela.vue';
 import FiltroIntervaloDatas from '../components/FiltroIntervaloDatas.vue';
 import { resumirEspera } from '../data/filaEspera';
 import { computed, nextTick, reactive, ref, watch } from 'vue';
@@ -334,10 +323,8 @@ tbody tr:hover { background: #fcf7f0; }
 .trilho span { display: block; height: 100%; border-radius: inherit; background: var(--gradiente-prioridade); }
 .situacao { display: inline-block; padding: 4px 9px; border-radius: 7px; background: #ffeed6; color: #89511a; font-size: 10px; font-weight: 800; }
 .rodape-tabela { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding-top: 17px; }
-.paginacao { display: flex; gap: 6px; }
-.paginacao .acao { width: 27px; height: 27px; padding: 0; border-color: #e5d1c3; border-radius: 8px; }
-.paginacao .acao[aria-current='page'], .primaria { background: var(--color-paper-primary); border-color: var(--color-paper-primary); color: white; }
-.paginacao .acao[aria-current='page']:hover, .primaria:hover:not(:disabled) { background: var(--color-paper-primary-hover); }
+.primaria { background: var(--color-paper-primary); border-color: var(--color-paper-primary); color: white; }
+.primaria:hover:not(:disabled) { background: var(--color-paper-primary-hover); }
 .vazio { text-align: center; padding: 36px 16px; white-space: normal; }
 .vazio p { margin-top: 6px; color: #796963; }
 .dialogo { width: min(580px, calc(100% - 32px)); max-height: calc(100% - 24px); margin: auto; padding: 20px; overflow: auto; border: 1px solid #e8d6c6; border-radius: 15px; background: #fdfbf8; color: #482225; box-shadow: 0 10px 36px #48222533; }

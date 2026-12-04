@@ -1,16 +1,27 @@
 import { defineStore } from 'pinia';
 import { computed, ref } from 'vue';
 import { solicitacoesEspera, resumirEspera } from '../data/filaEspera';
-import { solicitacoesDemonstrativas, type SolicitacaoDemonstrativa } from '../data/filaMarcacao';
+import { solicitacoesDemonstrativas } from '../data/filaMarcacao';
+import { analisarCsvAghu, criarSolicitacaoAghu, type LoteAghu } from '../services/importacaoAghu';
+import type { SolicitacaoFila } from '../types/solicitacao';
+
+interface PreviaImportacao extends LoteAghu {
+  reimportado: boolean;
+}
 
 export const useFilasStore = defineStore('filas', () => {
-  const encaminhadas = ref<SolicitacaoDemonstrativa[]>([]);
+  const encaminhadas = ref<SolicitacaoFila[]>([]);
+  const importadas = ref<SolicitacaoFila[]>([]);
+  const lotesImportados = ref<(LoteAghu & { id: number })[]>([]);
+  const previaImportacao = ref<PreviaImportacao | null>(null);
+  const arquivosConfirmados = new Set<string>();
+  let conteudoEmAnalise = '';
   const espera = computed(() => {
     const idsEncaminhados = new Set(encaminhadas.value.map(item => item.id));
     return solicitacoesEspera.filter(item => !idsEncaminhados.has(item.id));
   });
   const resumoEspera = computed(() => resumirEspera(espera.value));
-  const marcacao = computed(() => [...encaminhadas.value, ...solicitacoesDemonstrativas]);
+  const marcacao = computed(() => [...encaminhadas.value, ...importadas.value, ...solicitacoesDemonstrativas]);
 
   function encaminhar(id: string): boolean {
     const item = espera.value.find(solicitacao => solicitacao.id === id);
@@ -24,5 +35,41 @@ export const useFilasStore = defineStore('filas', () => {
     return true;
   }
 
-  return { encaminhadas, espera, resumoEspera, marcacao, encaminhar };
+  function cancelarImportacao(): void {
+    previaImportacao.value = null;
+    conteudoEmAnalise = '';
+  }
+
+  function previsualizarImportacao(conteudo: string, arquivo: string): void {
+    cancelarImportacao();
+    const lote = analisarCsvAghu(conteudo, arquivo);
+    conteudoEmAnalise = conteudo.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n').trimEnd();
+    const reimportado = arquivosConfirmados.has(conteudoEmAnalise);
+    const codigosAnteriores = new Set(lotesImportados.value.flatMap(anterior => anterior.grupos.map(grupo => grupo.codigo)));
+    for (const grupo of lote.grupos) {
+      if (reimportado) grupo.motivos.push('Este arquivo já foi confirmado nesta sessão.');
+      else if (grupo.codigo && codigosAnteriores.has(grupo.codigo)) {
+        grupo.motivos.push('Código da solicitação já encontrado em lote anterior. Confira os itens antes de vincular.');
+      }
+    }
+    previaImportacao.value = { ...lote, reimportado };
+  }
+
+  function confirmarImportacao(): number {
+    const previa = previaImportacao.value;
+    if (!previa || previa.reimportado) return 0;
+    const { arquivo, totalLinhas, totalSolicitacoes, totalItens, grupos } = previa;
+    const id = lotesImportados.value.length + 1;
+    const aptas = grupos.filter(grupo => !grupo.motivos.length).map(grupo => criarSolicitacaoAghu(grupo, id));
+    importadas.value.unshift(...aptas);
+    lotesImportados.value.push({ id, arquivo, totalLinhas, totalSolicitacoes, totalItens, grupos });
+    arquivosConfirmados.add(conteudoEmAnalise);
+    cancelarImportacao();
+    return aptas.length;
+  }
+
+  return {
+    encaminhadas, espera, resumoEspera, marcacao, encaminhar, previaImportacao, lotesImportados,
+    previsualizarImportacao, cancelarImportacao, confirmarImportacao,
+  };
 });

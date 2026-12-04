@@ -197,39 +197,7 @@
           Mostrando {{ inicio }} de {{ kpis.eventosRegistrados }} solicitações
         </p>
 
-        <nav aria-label="Paginação do histórico" class="paginacao">
-          <button
-            class="btn-pag"
-            :disabled="paginaAtual === 1"
-            @click="paginaAtual--"
-            aria-label="Página anterior"
-          >
-            ‹
-          </button>
-
-          <button
-            v-for="numero in paginasVisiveis"
-            :key="numero"
-            class="btn-pag"
-            :class="{ atual: paginaAtual === numero }"
-            :aria-current="paginaAtual === numero ? 'page' : undefined"
-            :aria-label="'Página ' + numero"
-            @click="paginaAtual = numero"
-          >
-            {{ numero }}
-          </button>
-
-          <span v-if="totalPaginas > 3 && paginaAtual < totalPaginas - 1" class="ellipsis">...</span>
-
-          <button
-            class="btn-pag"
-            :disabled="paginaAtual === totalPaginas || totalPaginas === 0"
-            @click="paginaAtual++"
-            aria-label="Próxima página"
-          >
-            ›
-          </button>
-        </nav>
+        <PaginacaoTabela v-model:pagina="paginaAtual" :total="totalPaginas" rotulo="Paginação do histórico" />
       </div>
     </Card>
 
@@ -335,6 +303,8 @@
 </template>
 
 <script setup lang="ts">
+import { limitarPagina } from '../data/paginacao';
+import PaginacaoTabela from '../components/PaginacaoTabela.vue';
 import FiltroIntervaloDatas from '../components/FiltroIntervaloDatas.vue';
 import { computed, reactive, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
@@ -404,12 +374,9 @@ const totalPaginas = computed(() => {
   return Math.max(1, Math.ceil(filtrados.value.length / tamanhoPagina));
 });
 
-// Garante que a página atual não ultrapasse o total
-watch(totalPaginas, (novoTotal) => {
-  if (paginaAtual.value > novoTotal) {
-    paginaAtual.value = novoTotal;
-  }
-});
+watch(totalPaginas, total => {
+  paginaAtual.value = limitarPagina(paginaAtual.value, total);
+}, { immediate: true });
 
 const itensPagina = computed(() => {
   const inicioIdx = (paginaAtual.value - 1) * tamanhoPagina;
@@ -419,15 +386,6 @@ const itensPagina = computed(() => {
 const inicio = computed(() => {
   if (!filtrados.value.length) return 0;
   return itensPagina.value.length;
-});
-
-const paginasVisiveis = computed(() => {
-  const paginas: number[] = [];
-  const max = Math.min(totalPaginas.value, 3);
-  for (let i = 1; i <= max; i++) {
-    paginas.push(i);
-  }
-  return paginas;
 });
 
 // Funções de Interação
@@ -805,52 +763,6 @@ tbody tr:hover {
   font-size: 11px;
   color: #8a817c;
   flex-wrap: wrap;
-}
-
-.paginacao {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.btn-pag {
-  min-width: 32px;
-  height: 32px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border: 1px solid #ded5ce;
-  border-radius: 8px;
-  background-color: #ffffff;
-  color: #514843;
-  font-size: 11px;
-  font-weight: 700;
-  cursor: pointer;
-  transition: all 0.15s ease;
-}
-
-.btn-pag:hover:not(:disabled) {
-  background-color: #f5ebe2;
-}
-
-.btn-pag:disabled {
-  opacity: 0.4;
-  cursor: not-allowed;
-}
-
-.btn-pag.atual {
-  background-color: #8f252b;
-  border-color: #8f252b;
-  color: #ffffff;
-}
-
-.btn-pag.atual:hover {
-  background-color: #741e23;
-}
-
-.ellipsis {
-  padding: 0 4px;
-  color: #8a817c;
 }
 
 /* Modal Helper Badges */
