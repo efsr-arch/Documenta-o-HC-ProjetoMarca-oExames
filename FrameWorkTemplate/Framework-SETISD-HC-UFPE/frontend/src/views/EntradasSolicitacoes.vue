@@ -12,9 +12,12 @@ import {
 import { computed, onBeforeUnmount, reactive, ref } from 'vue';
 import { dataNoIntervalo } from '../data/intervaloDatas';
 import Card from '../components/Card.vue';
-import { useFilasStore } from '../stores/filas';
+import { dadosIniciaisDemo } from '../data/acessoSigexDemo';
+import { useAuthStore } from '../stores/auth';
+import { useFilasAutorizadas } from '../stores/filasAutorizadas';
 
-const filas = useFilasStore();
+const filas = useFilasAutorizadas();
+const auth = useAuthStore();
 const arquivoCsv = ref<HTMLInputElement>();
 const lendoArquivo = ref(false);
 const erroImportacao = ref('');
@@ -59,7 +62,8 @@ function confirmarLote(): void {
 
 const filtros = reactive({ dataInicial: '', dataFinal: '' });
 const ultimaSincronizacao = '2026-10-27T16:42:00-03:00';
-const mostrarResumo = computed(() => dataNoIntervalo(ultimaSincronizacao, filtros));
+const mostrarResumo = computed(() => auth.pode('solicitacao.importar', dadosIniciaisDemo)
+  && dataNoIntervalo(ultimaSincronizacao, filtros));
 const indicadores = [
   { titulo: 'Registros recebidos', valor: 95, legenda: 'Total da última entrada', icone: DocumentTextIcon },
   { titulo: 'Inconsistências', valor: 5, legenda: 'Aguardam conferência', icone: ExclamationTriangleIcon },
@@ -122,7 +126,7 @@ const indicadores = [
         <section class="flex min-h-56 flex-col items-center justify-center rounded-xl border-2 border-dashed border-[#d9bbae] bg-[#faf7f2] p-5 text-center">
           <ArrowUpTrayIcon class="mb-4 size-8 text-paper-primary" aria-hidden="true" />
           <h3 class="font-bold">Importar arquivo manualmente</h3>
-          <p class="mt-1.5 text-sm text-paper-text/70">Selecione um CSV do AGHU para conferir antes de importar.</p>
+          <p class="mt-1.5 text-sm text-paper-text/70">Selecione um CSV sintético no formato do AGHU para conferir antes de importar.</p>
           <input ref="arquivoCsv" type="file" accept=".csv,text/csv" hidden @change="selecionarCsv" />
           <button type="button" class="acao mt-4" :disabled="lendoArquivo" @click="arquivoCsv?.click()">
             {{ lendoArquivo ? 'Lendo arquivo…' : 'Selecionar arquivo' }}

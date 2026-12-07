@@ -1,9 +1,15 @@
 <template>
-  <div class="w-full max-w-md">
+  <div class="w-full max-w-md px-4 py-5">
     <Card>
       <template #header>
         <h1 class="text-xl font-semibold text-center">Login</h1>
       </template>
+      <p v-if="route.query.aviso === 'sessao'" class="mb-4 text-sm text-stone-700" role="status">
+        Entre com uma sessão autorizada para acessar esta área.
+      </p>
+      <p v-if="authStore.avisoRestauracao" role="status" class="mb-4 text-sm text-stone-700">
+        {{ authStore.avisoRestauracao }}
+      </p>
       <form @submit.prevent="handleLogin">
         <div class="mb-4">
           <label class="block text-sm font-bold mb-2" for="username">
@@ -43,6 +49,16 @@
           </Button>
         </div>
       </form>
+      <form v-if="demo.opcoesLogin.length" class="mt-6 space-y-3 border-t border-stone-200 pt-5" @submit.prevent="entrarDemo">
+        <h2 class="font-semibold text-paper-text">Ambiente demonstrativo</h2>
+        <p class="text-sm text-stone-600">Use uma identidade sintética. Esta sessão é local ao navegador e não autoriza APIs institucionais.</p>
+        <label class="block text-sm font-bold" for="identidade-demo">Identidade demonstrativa</label>
+        <select id="identidade-demo" v-model="identidadeDemo" required class="w-full rounded border border-stone-400 p-2 text-sm">
+          <option disabled value="">Selecione uma identidade</option>
+          <option v-for="identidade in demo.opcoesLogin" :key="identidade.id" :value="identidade.id">{{ identidade.nome }}</option>
+        </select>
+        <Button type="submit" :disabled="loading || !identidadeDemo">Entrar na demonstração</Button>
+      </form>
     </Card>
     <div v-if="error" class="mt-4 bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded relative" role="alert">
       <strong class="font-bold">Erro: </strong>
@@ -59,7 +75,8 @@
 
 <script setup lang="ts">
 import { ref, computed } from 'vue';
-import { useRouter } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
+import { useAcessoSigexDemo } from '../stores/acessoSigexDemo';
 import { useAuthStore } from '../stores/auth';
 import Card from '../components/Card.vue';
 import Button from '../components/Button.vue';
@@ -74,6 +91,9 @@ const loading = ref(false);
 const passwordVisible = ref(false);
 
 const router = useRouter();
+const route = useRoute();
+const demo = useAcessoSigexDemo();
+const identidadeDemo = ref('');
 const authStore = useAuthStore();
 
 const passwordFieldType = computed(() => passwordVisible.value ? 'text' : 'password');
@@ -101,4 +121,14 @@ const handleLogin = async () => {
     loading.value = false;
   }
 };
+/** Abre a sessão de demonstração pelo cadastro sintético existente. */
+async function entrarDemo(): Promise<void> {
+  error.value = '';
+  try {
+    authStore.entrarNaDemonstracao(identidadeDemo.value);
+    await router.push('/');
+  } catch (falha) {
+    error.value = falha instanceof Error ? falha.message : 'Não foi possível entrar na demonstração.';
+  }
+}
 </script>

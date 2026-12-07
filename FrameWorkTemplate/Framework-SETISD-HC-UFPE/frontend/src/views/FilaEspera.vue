@@ -162,10 +162,12 @@ import Button from '../components/Button.vue';
 import Card from '../components/Card.vue';
 import DetalhesEspera from '../components/fila-espera/DetalhesEspera.vue';
 import { filtrarSolicitacoes } from '../data/filaMarcacao';
-import { useFilasStore } from '../stores/filas';
+import { useAuthStore } from '../stores/auth';
+import { useFilasAutorizadas } from '../stores/filasAutorizadas';
 import type { SolicitacaoEspera } from '../types/filaEspera';
 
-const filas = useFilasStore();
+const filas = useFilasAutorizadas();
+const auth = useAuthStore();
 const toast = useToast();
 const filtrosIniciais = { dataInicial: '', dataFinal: '', busca: '', exame: '', clinica: '', situacao: '' };
 const filtros = reactive({ ...filtrosIniciais });
@@ -256,6 +258,7 @@ async function confirmarEncaminhamento(): Promise<void> {
 }
 
 function exportarLista(): void {
+  if (!auth.pode('fila.operar')) return;
   const colunas = ['Protocolo', 'Paciente', 'Exame', 'Clínica', 'Data original', 'Dias corridos', 'Indicador (0–100)', 'Situação'];
   const linhas = filtradas.value.map(item => [
     '#' + item.id, item.paciente, item.exame, item.clinica, item.data, item.diasCorridos, item.prioridade, item.situacao,

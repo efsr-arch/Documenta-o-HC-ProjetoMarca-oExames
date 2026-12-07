@@ -106,18 +106,22 @@ import KpiCard from '../components/visao-geral/KpiCard.vue';
 import StatusDonutChart from '../components/visao-geral/StatusDonutChart.vue';
 import ClinicaBarList from '../components/visao-geral/ClinicaBarList.vue';
 import PendenciasCard from '../components/visao-geral/PendenciasCard.vue';
+import { dadosIniciaisDemo } from '../data/acessoSigexDemo';
+import { useAuthStore } from '../stores/auth';
 import { useVisaoGeralStore } from '../stores/visaoGeral';
 
-import { useFilasStore } from '../stores/filas';
+import { useFilasAutorizadas } from '../stores/filasAutorizadas';
 import { resumirFilasNoIntervalo } from '../services/visaoGeralService';
 
 const filtros = reactive({ dataInicial: '', dataFinal: '' });
-const filas = useFilasStore();
+const filas = useFilasAutorizadas();
+const auth = useAuthStore();
 const visaoGeralStore = useVisaoGeralStore();
 
 const resumo = computed(() => {
   const base = visaoGeralStore.resumo;
-  if (!base || (!filtros.dataInicial && !filtros.dataFinal)) return base;
+  if (!base || !auth.pode('visao.operacional')) return null;
+  if (auth.pode('visao.operacional', dadosIniciaisDemo) && !filtros.dataInicial && !filtros.dataFinal) return base;
   return resumirFilasNoIntervalo(base, [...filas.marcacao, ...filas.espera], filtros);
 });
 

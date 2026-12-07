@@ -2,15 +2,17 @@
 import { nextTick, ref } from 'vue';
 import { ClipboardDocumentIcon } from '@heroicons/vue/24/outline';
 import Button from './Button.vue';
+import { useAuthStore } from '../stores/auth';
 import { AVISO_PREPARO_DEMONSTRATIVO, type PreparoExame } from '../data/catalogoPreparos';
 import { copiarPreparo, formatarPreparo } from '../services/preparoExames';
 
 const props = defineProps<{ nome: string; codigo?: string; preparo?: PreparoExame }>();
+const auth = useAuthStore();
 const estado = ref<'ocioso' | 'copiando' | 'copiado' | 'falhou'>('ocioso');
 const textoManual = ref<HTMLTextAreaElement>();
 
 async function copiar(): Promise<void> {
-  if (!props.preparo || estado.value === 'copiando') return;
+  if (!auth.pode('preparo.copiar') || !props.preparo || estado.value === 'copiando') return;
   estado.value = 'copiando';
   try {
     await copiarPreparo(props.preparo, navigator.clipboard);

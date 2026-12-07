@@ -97,7 +97,7 @@
             <div><dt>Agendamento no AGHUx</dt><dd>Não informado</dd></div>
             <div><dt>Comunicação ao paciente</dt><dd>{{ selecionada.origem ? "Não informado" : "Pendente" }}</dd></div>
           </dl>
-          <section class="mt-4 space-y-2" aria-labelledby="titulo-preparo">
+          <section v-if="podeCopiarPreparo" class="mt-4 space-y-2" aria-labelledby="titulo-preparo">
             <h3 id="titulo-preparo" class="text-sm font-bold">Preparo do exame</h3>
             <PreparoExame v-for="exame in examesParaPreparo(selecionada)" :key="selecionada.id + ':' + exame.id"
               :nome="exame.nome" :codigo="exame.codigo" :preparo="exame.preparo" />
@@ -130,9 +130,12 @@ import PreparoExame from '../components/PreparoExame.vue';
 import { examesParaPreparo } from '../services/preparoExames';
 import { nomesExames } from '../types/solicitacao';
 import { filtrarSolicitacoes } from '../data/filaMarcacao';
-import { useFilasStore } from '../stores/filas';
+import { useAuthStore } from '../stores/auth';
+import { useFilasAutorizadas } from '../stores/filasAutorizadas';
 
-const filas = useFilasStore();
+const filas = useFilasAutorizadas();
+const auth = useAuthStore();
+const podeCopiarPreparo = computed(() => auth.pode('preparo.copiar'));
 const route = useRoute();
 const router = useRouter();
 const filtros = reactive({
