@@ -3,7 +3,6 @@
     <!-- Cabeçalho da Página -->
     <header class="flex flex-wrap items-end justify-between gap-4">
       <div>
-        <p class="eyebrow">SIGEX-HC / GESTÃO DE EXAMES</p>
         <h1>Histórico de Alterações</h1>
         <p class="subtitulo">Rastreabilidade das ações realizadas na gestão das solicitações.</p>
       </div>
@@ -486,12 +485,6 @@ watch(
 }
 
 /* Tipografia e Títulos */
-.eyebrow {
-  color: #8f252b;
-  font-size: 11px;
-  font-weight: 800;
-  letter-spacing: 0.12em;
-}
 
 h1 {
   font-size: clamp(25px, 3vw, 30px);
@@ -504,7 +497,7 @@ h1 {
 .subtitulo {
   margin-top: 6px;
   font-size: 13px;
-  color: #7d736d;
+  color: var(--sigex-muted);
 }
 
 /* Botão Exportar Superior */
@@ -529,12 +522,7 @@ h1 {
 }
 
 /* Painéis e Cards */
-.painel {
-  border: 1px solid #e6dace;
-  border-radius: 16px;
-  background: #ffffff;
-  box-shadow: 0 4px 16px rgba(100, 61, 36, 0.05);
-}
+.painel { border: 1px solid var(--sigex-border); border-radius: 16px; background: var(--sigex-surface); box-shadow: none; }
 
 .rotulo {
   font-size: 13px;
@@ -563,7 +551,7 @@ h1 {
 
 .legenda {
   font-size: 12px;
-  color: #8a817c;
+  color: var(--sigex-muted);
 }
 
 /* Formulário de Filtros */
@@ -636,7 +624,7 @@ select {
   border-radius: 10px;
   background-color: #faf7f2;
   color: #8f252b;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
   cursor: pointer;
   transition: background-color 0.15s ease;
@@ -664,7 +652,7 @@ thead tr {
 
 th {
   padding: 13px 16px;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
   color: #62463d;
 }
@@ -729,7 +717,7 @@ tbody tr:hover {
   padding: 6px 14px;
   color: #8f252b;
   background-color: #ffffff;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 800;
   cursor: pointer;
   transition: all 0.15s ease;
@@ -755,7 +743,7 @@ tbody tr:hover {
 
 .estado-vazio p {
   margin-top: 6px;
-  color: #8a817c;
+  color: var(--sigex-muted);
 }
 
 /* Rodapé e Paginação */
@@ -765,8 +753,8 @@ tbody tr:hover {
   align-items: center;
   gap: 16px;
   padding-top: 20px;
-  font-size: 11px;
-  color: #8a817c;
+  font-size: 12px;
+  color: var(--sigex-muted);
   flex-wrap: wrap;
 }
 

@@ -2,7 +2,6 @@
   <section class="fila-espera">
     <header class="cabecalho">
       <div>
-        <p class="eyebrow">SIGEX-HC / GESTÃO DE EXAMES</p>
         <h1>Fila de Espera</h1>
         <p class="subtitulo">Acompanhe as solicitações recebidas quando não há vaga disponível.</p>
       </div>
@@ -288,28 +287,27 @@ function exportarLista(): void {
   color: #482225;
 }
 .cabecalho { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
-.eyebrow { color: var(--color-paper-primary); font-size: 11px; font-weight: 800; letter-spacing: .12em; }
 h1 { margin-top: 3px; font-size: clamp(25px, 3vw, 28px); font-weight: 800; line-height: 1.25; }
-.subtitulo { margin-top: 5px; color: #7d736d; font-size: 13px; }
-.painel { border: 1px solid #e8d6c6; border-radius: 15px; background: #fdfbf8; box-shadow: 0 5px 18px #643d240a; }
+.subtitulo { margin-top: 5px; color: var(--sigex-muted); font-size: 13px; }
+.painel { border: 1px solid var(--sigex-border); border-radius: 16px; background: var(--sigex-surface); box-shadow: none; }
 .indicador :deep(.p-6) { padding: 19px 18px 17px; }
 .indicador h2 { color: #76625d; font-size: 12px; font-weight: 700; }
 .icone-kpi { width: 32px; height: 32px; flex-shrink: 0; display: grid; place-items: center; font-size: 17px; border-radius: 10px; background: #f0dddc; color: var(--color-paper-primary); }
 .valor { margin: 8px 0 5px; color: #501d24; font-size: 32px; font-weight: 800; line-height: 1.2; }
-.legenda, .rodape-tabela { color: #826f65; font-size: 11px; }
+.legenda, .rodape-tabela { color: var(--sigex-muted); font-size: 12px; }
 .aviso { padding: 13px 15px; border: 1px solid #f1ce98; border-radius: 11px; background: #fff2dd; color: #805724; font-size: 12px; }
 .painel-tabela { min-width: 0; }
 .painel-tabela :deep(.p-6) { padding: 21px; }
 .filtros { --altura-filtro-data: 40px; display: flex; flex-wrap: wrap; align-items: end; gap: 10px; margin-bottom: 17px; }
 .busca { position: relative; flex: 2 1 240px; }
-.icone-busca { position: absolute; top: 14px; left: 12px; width: 12px; height: 12px; color: #8a7c75; pointer-events: none; }
+.icone-busca { position: absolute; top: 14px; left: 12px; width: 12px; height: 12px; color: var(--sigex-muted); pointer-events: none; }
 .filtro { flex: 0 1 119px; min-width: 0; }
 .filtro:last-of-type { flex-basis: 138px; }
 input, select { width: 100%; height: 40px; border: 1px solid #dfd0c4; border-radius: 9px; background: #fffdfc; padding: 0 12px; color: #514843; font-size: 12px; }
 input { padding-left: 30px; }
-input::placeholder { color: #827770; }
+input::placeholder { color: var(--sigex-muted); }
 select { cursor: pointer; }
-.acao { display: inline-flex; align-items: center; justify-content: center; gap: 5px; padding: 6px 11px; border: 1px solid var(--color-paper-primary); border-radius: 9px; background: #fffdfc; color: var(--color-paper-primary); font-size: 11px; font-weight: 700; cursor: pointer; }
+.acao { min-height: 40px; display: inline-flex; align-items: center; justify-content: center; gap: 5px; padding: 6px 11px; border: 1px solid var(--color-paper-primary); border-radius: 9px; background: #fffdfc; color: var(--color-paper-primary); font-size: 12px; font-weight: 700; cursor: pointer; }
 .acao:hover:not(:disabled) { background: #f7e8df; }
 .acao:disabled { opacity: .55; cursor: default; }
 .exportar { padding: 8px 14px; border-color: #ebd2c4; background: #f5e7dd; font-size: 12px; }
@@ -317,7 +315,7 @@ select { cursor: pointer; }
 :where(input, select, button, .tabela):focus-visible { outline: 2px solid var(--color-paper-primary); outline-offset: 2px; }
 .tabela { overflow-x: auto; border-radius: 8px 8px 0 0; }
 table { width: 100%; border-collapse: collapse; text-align: left; white-space: nowrap; }
-th { padding: 10px 12px; background: #f5e8db; border-bottom: 1px solid #ebd4c3; color: #593d37; font-size: 11px; }
+th { padding: 10px 12px; background: #f5e8db; border-bottom: 1px solid #ebd4c3; color: #593d37; font-size: 12px; }
 .ordenar { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; }
 .ordenar:hover { color: var(--color-paper-primary); }
 td { height: 59px; padding: 10px 12px; border-bottom: 1px solid #eee2d7; color: #403533; font-size: 12px; }

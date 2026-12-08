@@ -1,7 +1,7 @@
 <template>
-  <div class="relative">
+  <div class="relative" @keydown.esc.stop="fecharPerfil">
     <button
-      type="button" :aria-expanded="isOpen" @keydown.esc="isOpen = false" @click="isOpen = !isOpen"
+      ref="profileTrigger" type="button" :aria-expanded="isOpen" @click="isOpen = !isOpen"
       class="flex items-center gap-2.5 text-left focus:outline-none transition-opacity hover:opacity-90 active:scale-98"
       aria-label="Menu do perfil de usuário"
     >
@@ -13,9 +13,9 @@
           <span class="text-xs font-bold text-[#302D2C] leading-tight">
             {{ userName }}
           </span>
-          <ChevronDownIcon class="h-3 w-3 text-stone-400" />
+          <ChevronDownIcon class="h-3 w-3 text-stone-600" />
         </div>
-        <p class="text-[10px] text-stone-400 leading-tight">
+        <p class="text-xs text-stone-600 leading-tight">
           {{ userSubtitle }}
         </p>
       </div>
@@ -48,23 +48,23 @@
       <div class="border-t border-gray-100 bg-gray-50/50">
         <div class="p-4 space-y-3 text-xs">
           <div class="flex items-start">
-            <BriefcaseIcon class="h-4 w-4 mr-2.5 text-gray-400 shrink-0 mt-0.5" />
+            <BriefcaseIcon class="h-4 w-4 mr-2.5 text-gray-600 shrink-0 mt-0.5" />
             <div class="flex-1">
-              <p class="text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-0.5">Função</p>
+              <p class="text-xs font-bold text-gray-600 uppercase tracking-wider mb-0.5">Função</p>
               <p class="text-gray-800 font-medium leading-snug">{{ userSubtitle }}</p>
             </div>
           </div>
           <div class="flex items-start">
-            <BuildingOffice2Icon class="h-4 w-4 mr-2.5 text-gray-400 shrink-0 mt-0.5" />
+            <BuildingOffice2Icon class="h-4 w-4 mr-2.5 text-gray-600 shrink-0 mt-0.5" />
             <div class="flex-1">
-              <p class="text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-0.5">Setor</p>
+              <p class="text-xs font-bold text-gray-600 uppercase tracking-wider mb-0.5">Setor</p>
               <p class="text-gray-800 font-medium leading-snug">{{ setorDaSessao }}</p>
             </div>
           </div>
           <div class="flex items-start">
-            <IdentificationIcon class="h-4 w-4 mr-2.5 text-gray-400 shrink-0 mt-0.5" />
+            <IdentificationIcon class="h-4 w-4 mr-2.5 text-gray-600 shrink-0 mt-0.5" />
             <div class="flex-1">
-              <p class="text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-0.5">Lotação</p>
+              <p class="text-xs font-bold text-gray-600 uppercase tracking-wider mb-0.5">Lotação</p>
               <p class="text-gray-800 font-medium leading-snug">Hospital das Clínicas · UFPE</p>
             </div>
           </div>
@@ -104,6 +104,8 @@ const route = useRoute();
 const router = useRouter();
 const authStore = useAuthStore();
 const isOpen = ref(false);
+const profileTrigger = ref<HTMLButtonElement | null>(null);
+function fecharPerfil() { isOpen.value = false; profileTrigger.value?.focus(); }
 
 const demo = useAcessoSigexDemo();
 const userName = computed(() => demo.identidade?.nome || authStore.user?.givenName?.[0]

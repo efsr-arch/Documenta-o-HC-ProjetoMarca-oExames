@@ -3,12 +3,9 @@
     <!-- Cabeçalho da Seção -->
     <div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
       <div>
-        <p class="text-[11px] font-bold uppercase tracking-wider text-paper-primary">
-          SIGEX-HC / GESTÃO DE EXAMES
-        </p>
-        <h2 class="mt-0.5 text-2xl font-bold tracking-tight text-paper-text md:text-3xl">
+        <h1 class="mt-0.5 text-2xl font-bold tracking-tight text-paper-text md:text-3xl">
           Visão geral
-        </h2>
+        </h1>
         <p class="mt-1 text-sm text-[#66615B]">
           Panorama das solicitações, prioridades e indicadores operacionais.
         </p>
@@ -91,7 +88,7 @@
     </template>
 
     <!-- Rodapé da Proposta Visual -->
-    <footer class="flex flex-col items-start justify-between gap-2 pt-2 text-xs text-[#8A817C] sm:flex-row sm:items-center">
+    <footer class="flex flex-col items-start justify-between gap-2 pt-2 text-xs text-[var(--sigex-muted)] sm:flex-row sm:items-center">
       <span>SIGEx-HC · Proposta visual para validação com o HC-UFPE</span>
       <span>Dados fictícios · Regras clínicas não homologadas</span>
     </footer>

@@ -87,3 +87,61 @@
     @apply absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none;
   }
 }
+
+/* Shared visual language for the operational screens. */
+:root {
+  --sigex-surface: #fffdfa;
+  --sigex-border: #dfd2c5;
+  --sigex-muted: #6d605a;
+  --sigex-heading: #482225;
+  --sigex-tint: #f5e8dc;
+  --sigex-focus: #8f252b;
+}
+body { color: var(--color-paper-text); font-family: 'Nunito', sans-serif; line-height: 1.5; }
+::selection { background: #eed2d4; color: #482225; }
+input, textarea { caret-color: var(--color-paper-primary); }
+:where(button, a, input, select, textarea, [tabindex]):focus-visible {
+  outline: 3px solid var(--sigex-focus) !important;
+  outline-offset: 3px;
+}
+:where(button, a, input, select, textarea) { scroll-margin-block: 6rem; }
+input::placeholder, textarea::placeholder { color: var(--sigex-muted); opacity: 1; }
+button:disabled { cursor: not-allowed; }
+.sigex-card { min-width: 0; border: 1px solid var(--sigex-border); border-radius: 16px; background: var(--sigex-surface); }
+.sigex-card-header { padding: 20px 24px 0; }
+.sigex-card-footer { padding: 16px 24px; border-top: 1px solid var(--sigex-border); }
+.sigex-button { min-height: 44px; gap: 8px; border-radius: 10px; font-size: 14px; line-height: 1.3; }
+.sigex-button[aria-busy='true'] { cursor: progress; }
+.sigex-app { height: 100dvh; }
+.sigex-app main { min-width: 0; }
+.sigex-app h1, .sigex-app h2 { text-wrap: balance; }
+.sigex-app main h1 { color: var(--sigex-heading); font-size: clamp(1.6rem, 2.5vw, 2rem); font-weight: 800; line-height: 1.2; letter-spacing: -.025em; }
+.sigex-app table { font-variant-numeric: tabular-nums; }
+.sigex-app th { text-align: left; }
+.sigex-app :where(.tabela, .overflow-x-auto) { scrollbar-color: #b59a8e #f7f2e9; scrollbar-width: thin; }
+.sigex-table { overflow: auto; border: 1px solid var(--sigex-border); border-radius: 12px; }
+.sigex-table th { background: var(--sigex-tint); color: #62463d; font-size: 12px; padding: 14px 16px; }
+.sigex-table td { padding: 16px; }
+.sigex-table tbody tr:hover { background: #faf5ed; }
+.sigex-table tbody tr:focus-within { background: #faf5ed; }
+.skip-link { position: fixed; top: 8px; left: 8px; z-index: 100; padding: 12px 18px; background: white; color: #8f252b; border-radius: 8px; transform: translateY(-150%); }
+.skip-link:focus { transform: translateY(0); }
+.sigex-sidebar { overflow-y: auto; overscroll-behavior: contain; }
+.sigex-sidebar a { min-height: 46px; }
+.sigex-sidebar :focus-visible { outline-color: #fff7f2 !important; outline-offset: -3px; }
+.sigex-login .form-control { min-height: 46px; border-color: var(--sigex-border); border-radius: 10px; box-shadow: none; }
+.sigex-login input[type=checkbox] { accent-color: var(--color-paper-primary); }
+@media (max-width: 767px) {
+  .sigex-sidebar { width: min(290px, 85vw); }
+  .sigex-sidebar[data-open='false'] { visibility: hidden; }
+  .sigex-app .filtros { gap: 12px; }
+  .sigex-app .filtros label { flex: 1 1 180px; }
+  .sigex-app .filtros input, .sigex-app .filtros select { min-height: 44px; font-size: 16px; }
+  .sigex-card > .p-6 { padding: 18px; }
+  .sigex-card-header { padding: 18px 18px 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+}
+
+.sigex-sidebar a[aria-current='page'] svg { color: var(--color-paper-primary); }

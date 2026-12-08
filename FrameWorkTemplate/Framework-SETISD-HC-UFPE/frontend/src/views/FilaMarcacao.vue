@@ -2,7 +2,6 @@
   <section class="fila space-y-6">
     <header class="flex flex-wrap items-end justify-between gap-4">
       <div>
-        <p class="eyebrow">SIGEX-HC / GESTÃO DE EXAMES</p>
         <h1>Fila de Marcação</h1>
         <p class="subtitulo">
           Confira as solicitações, realize a confirmação com o paciente e acompanhe o registro no AGHU.
@@ -58,7 +57,7 @@
         <button type="button" class="acao limpar" @click="limparFiltros">Limpar filtros</button>
       </form>
 
-      <div class="tabela">
+      <div class="tabela" tabindex="0" role="region" aria-label="Tabela de solicitações">
         <table>
           <caption class="sr-only">Solicitações para marcação de exames</caption>
           <thead>
@@ -275,41 +274,40 @@ watch(
 
 <style scoped>
 .fila { color: #482225; }
-.eyebrow { color: #8f252b; font-size: 11px; font-weight: 800; letter-spacing: .12em; }
 h1 { font-size: clamp(25px, 3vw, 30px); font-weight: 800; margin-top: 4px; line-height: 1.25; }
-.subtitulo { margin-top: 7px; font-size: 13px; color: #7d736d; }
-.painel { border: 1px solid #e6dace; border-radius: 16px; background: #fffdfa; box-shadow: 0 5px 18px #643d2410; }
+.subtitulo { margin-top: 7px; font-size: 13px; color: var(--sigex-muted); }
+.painel { border: 1px solid var(--sigex-border); border-radius: 16px; background: var(--sigex-surface); box-shadow: none; }
 .rotulo { font-size: 13px; font-weight: 700; color: #776b65; }
 .icone { width: 34px; height: 34px; padding: 8px; border-radius: 9px; color: #8f252b; background: #f2dfe0; }
 .numero { font-size: 32px; font-weight: 800; margin: 8px 0 3px; }
-.legenda { font-size: 12px; color: #8a817c; }
-.demo { color: #8f252b; background: #f5e7dd; border: 1px solid #e8d3c4; border-radius: 20px; padding: 7px 13px; font-size: 11px; font-weight: 700; }
+.legenda { font-size: 12px; color: var(--sigex-muted); }
+.demo { color: #8f252b; background: #f5e7dd; border: 1px solid #e8d3c4; border-radius: 20px; padding: 7px 13px; font-size: 12px; font-weight: 700; }
 .filtros { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; margin-bottom: 20px; }
 .filtros label { flex: 1 1 140px; }
 .filtros .busca { flex: 2 1 240px; }
-.filtros label span { display: block; font-size: 11px; color: #776b65; margin-bottom: 6px; font-weight: 700; }
+.filtros label span { display: block; font-size: 12px; color: #776b65; margin-bottom: 6px; font-weight: 700; }
 input, select { width: 100%; height: 42px; border: 1px solid #ded5ce; border-radius: 9px; background: white; padding: 0 12px; color: #514843; font: inherit; font-size: 12px; }
 :where(input, select, button, a):focus-visible { outline: 3px solid #b6686d; outline-offset: 3px; }
-.acao { display: inline-flex; align-items: center; justify-content: center; border: 1px solid #9b555a; border-radius: 9px; padding: 8px 11px; color: #8f252b; background: #fffdfa; font-size: 11px; font-weight: 800; text-decoration: none; white-space: nowrap; cursor: pointer; }
+.acao { min-height: 40px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid #9b555a; border-radius: 9px; padding: 8px 11px; color: #8f252b; background: #fffdfa; font-size: 12px; font-weight: 800; text-decoration: none; white-space: nowrap; cursor: pointer; }
 .acao:hover { background: #f7e8df; }
 .acao:disabled { opacity: .4; cursor: default; }
 .limpar { height: 42px; border-color: #e6dace; }
 .tabela { overflow-x: auto; }
 table { width: 100%; border-collapse: collapse; text-align: left; white-space: nowrap; }
-th { background: #f5e8dc; padding: 13px 12px; font-size: 11px; color: #62463d; }
+th { background: #f5e8dc; padding: 13px 12px; font-size: 12px; color: #62463d; }
 th:first-child { border-radius: 8px 0 0 0; }
 th:last-child { border-radius: 0 8px 0 0; }
 td { padding: 18px 12px; border-bottom: 1px solid #eee4db; font-size: 12px; color: #443b37; }
 tbody tr:hover { background: #fcf7f0; }
 .protocolo { font-weight: 800; }
-.clinica { display: block; font-size: 11px; color: #8a817c; margin-top: 4px; }
-.situacao { display: inline-block; padding: 5px 8px; border-radius: 7px; background: #fff0d9; color: #956022; font-size: 11px; font-weight: 700; }
+.clinica { display: block; font-size: 12px; color: var(--sigex-muted); margin-top: 4px; }
+.situacao { display: inline-block; padding: 5px 8px; border-radius: 7px; background: #fff0d9; color: #956022; font-size: 12px; font-weight: 700; }
 .situacao.analise, .situacao.contato { background: #e5edf7; color: #3d6585; }
 .situacao.confirmado { background: #f5e7dd; color: #8f252b; }
 .situacao.agendado, .situacao.realizado { background: #e1f1e7; color: #266041; }
 .situacao.ausencia, .situacao.cancelado { background: #f9e2e2; color: #962b2b; }
-.rodape-tabela { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding-top: 22px; font-size: 11px; color: #8a817c; flex-wrap: wrap; }
+.rodape-tabela { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding-top: 22px; font-size: 12px; color: var(--sigex-muted); flex-wrap: wrap; }
 .vazio { text-align: center; padding: 50px 16px; white-space: normal; }
-.vazio p { margin-top: 8px; color: #8a817c; }
-footer { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; font-size: 11px; color: #938780; }
+.vazio p { margin-top: 8px; color: var(--sigex-muted); }
+footer { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; font-size: 12px; color: var(--sigex-muted); }
 </style>

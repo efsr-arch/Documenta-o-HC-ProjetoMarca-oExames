@@ -1,6 +1,6 @@
 <template>
   <article
-    class="rounded-2xl border border-[#E9DCCB] bg-white p-5 shadow-paper transition-shadow duration-200 hover:shadow-md"
+    class="sigex-card p-5"
   >
     <div class="flex items-start justify-between gap-3">
       <h2 class="text-sm font-semibold text-[#5C534E]">
@@ -42,7 +42,7 @@
       {{ kpi.valor }}
     </p>
 
-    <p class="mt-1 text-xs text-[#8A817C]">
+    <p class="mt-1 text-xs text-[var(--sigex-muted)]">
       {{ kpi.subtitulo }}
     </p>
   </article>
