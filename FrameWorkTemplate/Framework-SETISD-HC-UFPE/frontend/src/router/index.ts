@@ -2,6 +2,7 @@ import { createRouter, createWebHistory, NavigationGuardNext } from 'vue-router'
 import { useAuthStore } from '../stores/auth';
 import VisaoGeral from '../views/VisaoGeral.vue';
 import FilaMarcacao from '../views/FilaMarcacao.vue';
+import DetalhesSolicitacao from '../views/DetalhesSolicitacao.vue';
 import FilaEspera from '../views/FilaEspera.vue';
 import EntradasSolicitacoes from '../views/EntradasSolicitacoes.vue';
 import Historico from '../views/Historico.vue';
@@ -45,7 +46,7 @@ const routes = [
   {
     path: '/solicitacoes/:id',
     name: 'Detalhes da Solicitação',
-    component: FilaMarcacao,
+    component: DetalhesSolicitacao,
     meta: { requiresAuth: true },
   },
   {

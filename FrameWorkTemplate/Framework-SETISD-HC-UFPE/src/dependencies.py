@@ -6,7 +6,15 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from .providers.interfaces.paciente_provider_interface import PacienteProviderInterface
 from .providers.implementations.paciente_postgres_provider import PacientePostgresProvider
 from .providers.implementations.paciente_csv_provider import PacienteCsvProvider
-from .resources.database import get_aghu_db_session
+from .providers.implementations.acompanhamento_sqlite_provider import AcompanhamentoSqliteProvider
+from .resources.database import get_aghu_db_session, get_app_db_session
+
+
+def get_acompanhamento_provider(
+    session: AsyncSession = Depends(get_app_db_session),
+) -> AcompanhamentoSqliteProvider:
+    """Injeta o provedor SQLite de acompanhamento de exames."""
+    return AcompanhamentoSqliteProvider(session=session)
 
 # 1. Funções "getter" simples e independentes (privadas por convenção)
 def _get_paciente_postgres_provider(
