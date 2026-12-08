@@ -3,7 +3,7 @@ import { nextTick, ref } from 'vue';
 import { ClipboardDocumentIcon } from '@heroicons/vue/24/outline';
 import Button from './Button.vue';
 import { useAuthStore } from '../stores/auth';
-import { AVISO_PREPARO_DEMONSTRATIVO, type PreparoExame } from '../data/catalogoPreparos';
+import { AVISO_PREPARO_DEMONSTRATIVO, DECLARACAO_SEM_PREPARO, type PreparoExame } from '../data/catalogoPreparos';
 import { copiarPreparo, formatarPreparo } from '../services/preparoExames';
 
 const props = defineProps<{ nome: string; codigo?: string; preparo?: PreparoExame }>();
@@ -40,12 +40,13 @@ async function copiar(): Promise<void> {
       <p v-if="preparo.validacao === 'demonstrativo'" class="text-xs font-bold text-paper-primary">
         {{ AVISO_PREPARO_DEMONSTRATIVO }}
       </p>
+      <p v-if="preparo.tipo === 'sem_preparo_explicito'" class="font-semibold">{{ DECLARACAO_SEM_PREPARO }}</p>
       <p class="whitespace-pre-wrap">{{ preparo.instrucoes }}</p>
       <div v-if="preparo.recomendacoes">
         <p class="font-semibold">Recomendações</p>
         <p class="whitespace-pre-wrap">{{ preparo.recomendacoes }}</p>
       </div>
-      <p class="text-xs text-[#776b65]">Fonte · {{ preparo.fonte }}</p>
+      <p class="text-xs text-[#776b65]">Fonte · {{ preparo.fonte }}<span v-if="preparo.numero"> · Versão {{ preparo.numero }}</span></p>
       <p v-if="estado === 'copiado'" role="status" class="text-xs font-bold text-[#276547]">Preparo copiado!</p>
       <div v-else-if="estado === 'falhou'" class="space-y-2">
         <p role="alert" class="text-xs font-bold text-paper-primary">Não foi possível copiar. Selecione e copie o texto abaixo manualmente.</p>

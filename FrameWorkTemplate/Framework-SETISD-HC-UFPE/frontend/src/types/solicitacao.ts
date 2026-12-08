@@ -8,6 +8,7 @@ export interface ItemExame {
   linha: number;
   codigo: string;
   nome: string | null;
+  contextoPreparo?: string;
 }
 
 /** Contrato das filas, incluindo os registros demonstrativos anteriores à importação. */
@@ -19,6 +20,7 @@ export interface SolicitacaoFila {
   codigoPaciente?: string | null;
   exame: string;
   codigoPreparoLocal?: string;
+  contextoPreparo?: string;
   exames?: ItemExame[];
   clinica: string;
   unidadeSolicitante?: string | null;

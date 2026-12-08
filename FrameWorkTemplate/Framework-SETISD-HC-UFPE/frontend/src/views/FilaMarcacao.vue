@@ -99,7 +99,7 @@
           </dl>
           <section v-if="podeCopiarPreparo" class="mt-4 space-y-2" aria-labelledby="titulo-preparo">
             <h3 id="titulo-preparo" class="text-sm font-bold">Preparo do exame</h3>
-            <PreparoExame v-for="exame in examesParaPreparo(selecionada)" :key="selecionada.id + ':' + exame.id"
+            <PreparoExame v-for="exame in examesParaPreparo(selecionada, catalogo.resolver)" :key="selecionada.id + ':' + exame.id + ':' + (exame.preparo?.numero ?? '')"
               :nome="exame.nome" :codigo="exame.codigo" :preparo="exame.preparo" />
           </section>
           <div v-if="selecionada.informacoesPendentes?.length" class="aviso">
@@ -132,8 +132,10 @@ import { nomesExames } from '../types/solicitacao';
 import { filtrarSolicitacoes } from '../data/filaMarcacao';
 import { useAuthStore } from '../stores/auth';
 import { useFilasAutorizadas } from '../stores/filasAutorizadas';
+import { useCatalogoConfiguravel } from '../stores/catalogoConfiguravel';
 
 const filas = useFilasAutorizadas();
+const catalogo = useCatalogoConfiguravel();
 const auth = useAuthStore();
 const podeCopiarPreparo = computed(() => auth.pode('preparo.copiar'));
 const route = useRoute();

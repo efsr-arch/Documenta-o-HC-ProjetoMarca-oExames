@@ -29,6 +29,13 @@ const setor = computed(() => setoresDemo.find(item => item.id === auth.sessaoSig
         Equipe
       </RouterLink>
       <RouterLink
+        v-if="auth.pode('preparo.configurar')"
+        :to="{ name: 'Preparos dos exames' }"
+        class="mt-4 mr-3 inline-flex rounded-lg bg-paper-primary px-4 py-2 text-sm font-semibold text-white"
+      >
+        Preparos dos exames
+      </RouterLink>
+      <RouterLink
         v-if="auth.pode('relatorio.gerencial')"
         to="/relatorios"
         class="mt-4 inline-flex rounded-lg bg-paper-primary px-4 py-2 text-sm font-semibold text-white"
