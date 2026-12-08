@@ -42,6 +42,7 @@ const credenciaisDemo = {
   'demo-coordenadora': ['coordenadora', 'coord123'],
   'demo-setisd': ['admin', 'admin'],
   'demo-marcadora-b': ['marcadora02', 'marcadora123'],
+  'demo-marcadora-c': ['marcadora03', 'marcadora123'],
   'demo-inativa': ['inativa', 'senha-demo'],
   'demo-sem-vinculo': ['sem-vinculo', 'senha-demo'],
 };
@@ -62,7 +63,8 @@ async function loginDemo(page, identidadeId) {
   await page.getByRole('navigation').first().waitFor();
   const esperada = {
     'demo-marcadora': ['marcadora', 'setor-demo-a'],
-    'demo-marcadora-b': ['marcadora', 'setor-demo-b'],
+    'demo-marcadora-b': ['marcadora', 'setor-demo-a'],
+    'demo-marcadora-c': ['marcadora', 'setor-demo-b'],
     'demo-coordenadora': ['coordenadora', 'setor-demo-a'],
     'demo-setisd': ['administrador', null],
   }[identidadeId];
@@ -95,6 +97,7 @@ test('a entrada de demonstração está ausente no login institucional', () => w
 
 test('a entrada demonstrativa usa os campos originais de usuário e senha', () => withPage(async page => {
   await open(page, demo, '/login');
+  await page.locator('#username').waitFor();
   assert.equal(await page.locator('#username').count(), 1);
   assert.equal(await page.locator('#password').count(), 1);
   assert.equal(await page.getByLabel('Identidade demonstrativa', { exact: true }).count(), 0);
@@ -235,13 +238,26 @@ test('setor B não recebe registros do setor A e o logout fecha o escopo anterio
   assert.equal(new URL(page.url()).pathname, '/login');
   assert.equal(await page.getByText('Paciente 001', { exact: true }).count(), 0);
 
-  await escolherIdentidadeNaTela(page, 'demo-marcadora-b');
+  await escolherIdentidadeNaTela(page, 'demo-marcadora-c');
   await page.getByRole('navigation').first().waitFor();
   await navegarPelaSpa(page, '/solicitacoes/000134');
   await page.getByRole('heading', { name: 'Solicitação não encontrada' }).waitFor();
   assert.equal(await page.getByText('Paciente 001', { exact: true }).count(), 0);
   await navegarPelaSpa(page, '/relatorios');
   await page.getByRole('heading', { name: 'Acesso negado' }).waitFor();
+}));
+
+test('Marcadora B autentica individualmente e integra a equipe do setor A', () => withPage(async page => {
+  await open(page, demo, '/login');
+  await escolherIdentidadeNaTela(page, 'demo-marcadora-b');
+  await page.getByRole('navigation').first().waitFor();
+  assert.deepEqual(await page.evaluate(() => {
+    const pinia = document.getElementById('app').__vue_app__.config.globalProperties.$pinia;
+    const sessao = pinia._s.get('auth').sessaoSigex;
+    return [sessao.identidadeId, sessao.perfil, sessao.setorId];
+  }), ['demo-marcadora-b', 'marcadora', 'setor-demo-a']);
+  await navegarPelaSpa(page, '/solicitacoes/000134');
+  await page.getByText('Paciente 001', { exact: true }).waitFor();
 }));
 
 test('o SETISD provisiona somente coordenadora no setor selecionado e não acessa detalhe de paciente', () => withPage(async page => {

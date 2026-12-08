@@ -5,6 +5,7 @@ import { autenticarDemo } from '../src/domain/autenticacaoDemo.ts';
 test('credenciais sintéticas identificam automaticamente cada perfil e setor', () => {
   assert.deepEqual(autenticarDemo('marcadora01', 'marcadora123'), { identidadeId: 'demo-marcadora' });
   assert.deepEqual(autenticarDemo('marcadora02', 'marcadora123'), { identidadeId: 'demo-marcadora-b' });
+  assert.deepEqual(autenticarDemo('marcadora03', 'marcadora123'), { identidadeId: 'demo-marcadora-c' });
   assert.equal(autenticarDemo('marcadora01', 'errada'), null);
   assert.notEqual(autenticarDemo('marcadora01', 'marcadora123')?.identidadeId,
     autenticarDemo('marcadora02', 'marcadora123')?.identidadeId);

@@ -41,3 +41,11 @@ test('rejeita destinos inativos, alheios, técnicos e casos sem atribuição ver
   assert.throws(() => registro.redistribuir({...sessao, perfil:'marcadora'}, base, [origem, destino], comando), /indisponível/i);
   assert.deepEqual(registro.eventosDoSetor(sessao), []);
 });
+
+test('rótulos legados de 000136 e 000137 não viram atribuições verificadas', () => {
+  for (const id of ['000136', '000137']) {
+    const solicitacao = solicitacoesDemonstrativas.find(item => item.id === id);
+    assert.equal(solicitacao.atribuicao, undefined);
+    assert.equal(solicitacao.responsavel, 'Responsável legado não verificado');
+  }
+});

@@ -12,6 +12,7 @@ export const identidadesDemo = [
   { id: 'demo-coordenadora', usuario: 'coordenadora', nome: 'Coordenadora A' },
   { id: 'demo-setisd', usuario: 'admin', nome: 'Administrador SETISD' },
   { id: 'demo-marcadora-b', usuario: 'marcadora02', nome: 'Marcadora B' },
+  { id: 'demo-marcadora-c', usuario: 'marcadora03', nome: 'Marcadora C' },
   { id: 'demo-inativa', usuario: 'inativa', nome: 'Marcadora inativa' },
   { id: 'demo-sem-vinculo', usuario: 'sem-vinculo', nome: 'Coordenadora convidada' },
   { id: 'demo-acesso-recusado', usuario: 'recusa-demo', nome: 'Profissional sintética para recusa' },
@@ -30,6 +31,7 @@ export const vinculosIniciaisDemo: readonly VinculoDemo[] = [
   { identidadeId: 'demo-marcadora', perfil: 'marcadora', setorId: dadosIniciaisDemo.setorId, ativo: true },
   { identidadeId: 'demo-coordenadora', perfil: 'coordenadora', setorId: dadosIniciaisDemo.setorId, ativo: true },
   { identidadeId: 'demo-setisd', perfil: 'administrador', setorId: null, ativo: true },
-  { identidadeId: 'demo-marcadora-b', perfil: 'marcadora', setorId: 'setor-demo-b', ativo: true },
+  { identidadeId: 'demo-marcadora-b', perfil: 'marcadora', setorId: dadosIniciaisDemo.setorId, ativo: true },
+  { identidadeId: 'demo-marcadora-c', perfil: 'marcadora', setorId: 'setor-demo-b', ativo: true },
   { identidadeId: 'demo-inativa', perfil: 'marcadora', setorId: dadosIniciaisDemo.setorId, ativo: false },
 ];

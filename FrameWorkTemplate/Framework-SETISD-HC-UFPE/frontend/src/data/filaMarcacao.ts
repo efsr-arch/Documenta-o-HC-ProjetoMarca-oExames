@@ -8,8 +8,9 @@ export const solicitacoesDemonstrativas: SolicitacaoFila[] = [
   { id: '000134', evidenciasPrioridade: evidenciasSinteticas(100, 0, 0), paciente: 'Paciente 001', exame: 'Tomografia', codigoPreparoLocal: 'demo-tomografia', clinica: 'Oncologia', data: '2026-10-22', situacao: 'Em análise', responsavel: 'Marcadora A',
     atribuicao: { vinculoId: idVinculoDemo('demo-marcadora'), revisao: 1 } },
   { id: '000135', evidenciasPrioridade: evidenciasSinteticas(0, 90, 80), paciente: 'Paciente 002', exame: 'Ressonância', clinica: 'Neurologia', data: '2026-10-22', situacao: 'Pendente', responsavel: 'Não atribuído' },
-  { id: '000136', evidenciasPrioridade: evidenciasSinteticas(50, null, 50), paciente: 'Paciente 003', exame: 'Ultrassonografia', clinica: 'Nefrologia', data: '2026-10-23', situacao: 'Pendente', responsavel: 'Marcadora B' },
-  { id: '000137', paciente: 'Paciente 004', exame: 'Tomografia', clinica: 'Transplante', data: '2026-10-23', situacao: 'Em análise', responsavel: 'Marcadora B' },
+  // Rótulos legados sem identificador de vínculo: deliberadamente não redistribuíveis.
+  { id: '000136', evidenciasPrioridade: evidenciasSinteticas(50, null, 50), paciente: 'Paciente 003', exame: 'Ultrassonografia', clinica: 'Nefrologia', data: '2026-10-23', situacao: 'Pendente', responsavel: 'Responsável legado não verificado' },
+  { id: '000137', paciente: 'Paciente 004', exame: 'Tomografia', clinica: 'Transplante', data: '2026-10-23', situacao: 'Em análise', responsavel: 'Responsável legado não verificado' },
   { id: '000138', paciente: 'Paciente 005', exame: 'Ecocardiograma', clinica: 'Cardiologia', data: '2026-10-24', situacao: 'Pendente', responsavel: 'Não atribuído' },
   { id: '000139', paciente: 'Paciente 006', exame: 'Ressonância', clinica: 'Oncologia', data: '2026-10-24', situacao: 'Em análise', responsavel: 'Marcadora A' },
   { id: '000140', paciente: 'Paciente 007', exame: 'Ultrassonografia', clinica: 'Pré-operatório', data: '2026-10-25', situacao: 'Pendente', responsavel: 'Marcadora A' },

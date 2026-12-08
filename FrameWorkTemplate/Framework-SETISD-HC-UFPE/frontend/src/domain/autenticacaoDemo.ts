@@ -9,6 +9,7 @@ interface CredencialDemo {
 const credenciais: readonly CredencialDemo[] = [
   { senha: 'marcadora123', identidadeId: 'demo-marcadora' },
   { senha: 'marcadora123', identidadeId: 'demo-marcadora-b' },
+  { senha: 'marcadora123', identidadeId: 'demo-marcadora-c' },
   { senha: 'coord123', identidadeId: 'demo-coordenadora' },
   { senha: 'admin', identidadeId: 'demo-setisd' },
   { senha: 'senha-demo', identidadeId: 'demo-inativa' },

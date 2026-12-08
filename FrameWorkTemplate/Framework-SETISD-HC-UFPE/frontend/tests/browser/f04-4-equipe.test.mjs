@@ -62,7 +62,9 @@ for (const width of [1280, 390]) test('F04.4: ciclo de vida, redistribuição e 
   await entrar(page, 'coordenadora', 'coord123');
   await equipe(page, true);
   await page.getByRole('article', { name: 'Marcadora A', exact: true }).waitFor();
-  assert.equal(await page.getByRole('article', { name: 'Marcadora B', exact: true }).count(), 0);
+  await page.getByRole('article', { name: 'Marcadora B', exact: true }).waitFor();
+  await page.getByRole('article', { name: 'Marcadora inativa', exact: true }).waitFor();
+  assert.equal(await page.getByRole('article', { name: 'Marcadora C', exact: true }).count(), 0);
   await navegar(page, '/coordenacao/solicitacoes-de-acesso');
   const aprovada = page.getByRole('article', { name: 'Profissional sintética aprovada' });
   await aprovada.getByRole('button', { name: 'Revisar solicitação' }).click();
@@ -105,8 +107,8 @@ for (const width of [1280, 390]) test('F04.4: ciclo de vida, redistribuição e 
   await antiga.getByRole('button', { name: 'Redistribuir 000134' }).click();
   const destino = page.getByLabel('Nova responsável');
   assert.deepEqual(await destino.locator('option').evaluateAll(opcoes => opcoes.map(opcao => opcao.value)),
-    ['', 'vinculo-demo-sem-vinculo']);
-  await destino.selectOption('vinculo-demo-sem-vinculo');
+    ['', 'vinculo-demo-marcadora-b', 'vinculo-demo-sem-vinculo']);
+  await destino.selectOption('vinculo-demo-marcadora-b');
   await page.getByLabel('Motivo da redistribuição').fill('Continuidade do atendimento sintético');
   await page.getByRole('button', { name: 'Confirmar redistribuição' }).click();
   await page.getByRole('status').filter({ hasText: 'Solicitação redistribuída' }).waitFor();
@@ -114,7 +116,7 @@ for (const width of [1280, 390]) test('F04.4: ciclo de vida, redistribuição e 
   await page.getByText('Continuidade do atendimento sintético', { exact: true }).waitFor();
   if (evidencias) await page.screenshot({ path: evidencias + '/redistribuicao-' + width + '.png', fullPage: true });
   await navegar(page, '/solicitacoes/000134');
-  await page.getByText('Coordenadora convidada', { exact: true }).waitFor();
+  await page.getByText('Marcadora B', { exact: true }).waitFor();
   await navegar(page, '/historico');
   const eventoHistorico = page.getByRole('row').filter({ hasText: '#000134' }).filter({ hasText: 'Status → Em análise' });
   await eventoHistorico.getByRole('cell', { name: 'Marcadora A', exact: true }).waitFor();
