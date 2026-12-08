@@ -93,6 +93,10 @@ const DADOS_SIMULACAO_VISAO_GERAL: VisaoGeralResumo = {
   ],
 };
 
+/** Contrato agregado para o painel técnico de demonstração. */
+export const indicadoresAgregadosDemo = DADOS_SIMULACAO_VISAO_GERAL.kpis
+  .map(({ id, titulo, valor }) => ({ id, titulo, valor }));
+
 /**
  * Obtém os dados consolidados da tela Visão Geral.
  * @returns Cópia tipada do resumo operacional em modo demonstrativo.

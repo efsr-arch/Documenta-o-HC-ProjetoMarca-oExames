@@ -1,89 +1,89 @@
-import axios from 'axios';
+import axios, { CanceledError } from 'axios';
 import { useAuthStore } from '../stores/auth';
-import router from '../router';
+import router, { permiteRota } from '../router';
 
-const api = axios.create({
-  baseURL: '/', // Adjust if your API is on a different host
-  headers: {
-    'Content-Type': 'application/json',
+declare module 'axios' {
+  interface AxiosRequestConfig {
+    autorizar?: () => boolean;
+    contextoSigex?: AbortSignal;
+    tokenSigex?: string | null;
+    repetidaSigex?: boolean;
   }
-});
+}
 
-// Request interceptor to add the access token
+const api = axios.create({ baseURL: '/' });
+
+/** Mantém uma chave opaca por setor na aba para recuperar o acompanhamento após reload. */
+function escopoAcompanhamentoDemo(setorId: string): string {
+  const chave = 'sigex.acompanhamento.' + setorId;
+  const escopo = sessionStorage.getItem(chave);
+  if (escopo && /^[0-9a-f]{32}$/.test(escopo)) return escopo;
+  const novo = crypto.randomUUID().replaceAll('-', '');
+  sessionStorage.setItem(chave, novo);
+  return novo;
+}
+
 api.interceptors.request.use(config => {
-  const authStore = useAuthStore();
-  const token = authStore.accessToken;
-  
-  if (token) {
-    config.headers.Authorization = `Bearer ${token}`;
+  const auth = useAuthStore();
+  const contexto = auth.sinalDaSessao();
+  if (contexto.aborted || (config.contextoSigex && config.contextoSigex !== contexto)
+      || config.autorizar?.() === false) {
+    throw new CanceledError('Operação indisponível para a sessão atual.');
   }
+  config.contextoSigex = contexto;
+  config.signal ??= contexto;
+  const sessao = auth.sessaoSigex;
+  if (sessao?.modo === 'demonstracao') {
+    const setorId = sessao.setorId;
+    if (!setorId || !/^\/api\/acompanhamento(?:\/|$)/.test(config.url ?? '')
+        || !auth.pode('fila.operar', { setorId })) {
+      throw new CanceledError('Operação indisponível para a sessão atual.');
+    }
+    config.headers.set('X-Sigex-Demo-Escopo', escopoAcompanhamentoDemo(setorId));
+    config.headers.set('X-Sigex-Demo-Identidade', sessao.identidadeId);
+    config.autorizar = () => auth.pode('fila.operar', { setorId });
+    return config;
+  }
+  config.tokenSigex = auth.accessToken;
+  if (auth.accessToken) config.headers.set('Authorization', 'Bearer ' + auth.accessToken);
   return config;
 });
 
-let isRefreshing = false;
-let failedQueue: any[] = [];
+let renovacao: { contexto: AbortSignal; conclusao: Promise<void> } | undefined;
 
-const processQueue = (error: any, token: string | null = null) => {
-  failedQueue.forEach(prom => {
-    if (error) {
-      prom.reject(error);
-    } else {
-      prom.resolve(token);
-    }
-  });
-
-  failedQueue = [];
-};
-
-// Response error interceptor to handle expired tokens
-api.interceptors.response.use(
-  response => response, // Simply return successful responses
-  async error => {
-    const originalRequest = error.config;
-    const authStore = useAuthStore();
-
-    // Check if the error is 401 and it's not a retry request
-    if (error.response?.status === 401 && !originalRequest._retry) {
-      if (isRefreshing) {
-        return new Promise(function(resolve, reject) {
-          failedQueue.push({ resolve, reject });
-        }).then(token => {
-          originalRequest.headers.Authorization = `Bearer ${token}`;
-          return api(originalRequest);
-        }).catch(err => {
-          return Promise.reject(err);
-        });
-      }
-
-      originalRequest._retry = true; // Mark it as a retry
-      isRefreshing = true;
-
-      try {
-        console.log('Access token expired. Attempting to refresh...');
-        const { data } = await axios.post('/api/token/refresh');
-        
-        // Set the new token in the store
-        authStore.setToken(data.access_token);
-        
-        // Update the authorization header of the original request
-        originalRequest.headers.Authorization = `Bearer ${data.access_token}`;
-        
-        processQueue(null, data.access_token);
-        // Retry the original request
-        return api(originalRequest);
-      } catch (refreshError) {
-        processQueue(refreshError, null);
-        console.error('Unable to refresh token. Logging out.', refreshError);
-        authStore.logout(router); // If refresh fails, logout the user
-        return Promise.reject(refreshError);
-      } finally {
-        isRefreshing = false;
-      }
-    }
-
-    // For other errors, just reject the promise
-    return Promise.reject(error);
+api.interceptors.response.use(response => {
+  if (response.config.contextoSigex?.aborted || response.config.autorizar?.() === false) {
+    throw new CanceledError('Operação indisponível para a sessão atual.');
   }
-);
+  return response;
+}, async (error: unknown) => {
+  if (!axios.isAxiosError(error) || error.response?.status !== 401) throw error;
+  const config = error.config;
+  const contexto = config?.contextoSigex;
+  const auth = useAuthStore();
+  if (!config || config.repetidaSigex || !contexto || contexto.aborted
+      || contexto !== auth.sinalDaSessao() || !config.tokenSigex || !auth.institucionalAutenticada) throw error;
+
+  if (config.tokenSigex === auth.accessToken) {
+    if (renovacao?.contexto !== contexto) {
+      const conclusao = auth.renovarSessao().catch(falha => {
+        if (auth.sinalDaSessao() === contexto) void auth.logout(router);
+        throw falha;
+      }).finally(() => {
+        if (renovacao?.contexto === contexto) renovacao = undefined;
+      });
+      renovacao = { contexto, conclusao };
+    }
+    await renovacao.conclusao;
+  }
+
+  const rota = router.currentRoute.value;
+  if (rota.meta.requiresAuth && !permiteRota(auth, rota.path)) {
+    await router.replace({ name: 'Acesso negado' });
+  }
+  // O interceptor de envio verifica novamente tanto a sessão como a capacidade da operação.
+  config.repetidaSigex = true;
+  return api(config);
+});
 
 export default api;

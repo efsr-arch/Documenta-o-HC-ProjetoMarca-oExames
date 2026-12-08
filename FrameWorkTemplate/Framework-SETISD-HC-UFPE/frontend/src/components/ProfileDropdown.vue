@@ -1,7 +1,7 @@
 <template>
   <div class="relative">
     <button
-      @click="isOpen = !isOpen"
+      type="button" :aria-expanded="isOpen" @keydown.esc="isOpen = false" @click="isOpen = !isOpen"
       class="flex items-center gap-2.5 text-left focus:outline-none transition-opacity hover:opacity-90 active:scale-98"
       aria-label="Menu do perfil de usuário"
     >
@@ -25,7 +25,7 @@
 
     <div
       v-if="isOpen"
-      class="absolute right-0 mt-2 w-80 bg-white rounded-xl shadow-2xl z-20 border border-gray-100 overflow-hidden transform origin-top-right transition-all"
+      class="absolute right-0 mt-2 w-[min(20rem,calc(100vw-2rem))] bg-white rounded-xl shadow-2xl z-20 border border-gray-100 overflow-hidden transform origin-top-right transition-all"
     >
       <div class="p-5">
         <div class="flex items-center space-x-4">
@@ -39,7 +39,7 @@
               {{ userName }}
             </p>
             <p class="text-xs text-gray-500 break-all mt-0.5">
-              {{ authStore.user?.userPrincipalName?.[0] || authStore.user?.username || 'marcadora.a@hc.ufpe.br' }}
+              {{ authStore.user?.userPrincipalName?.[0] || authStore.identidadeDaSessao }}
             </p>
           </div>
         </div>
@@ -58,7 +58,7 @@
             <BuildingOffice2Icon class="h-4 w-4 mr-2.5 text-gray-400 shrink-0 mt-0.5" />
             <div class="flex-1">
               <p class="text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-0.5">Setor</p>
-              <p class="text-gray-800 font-medium leading-snug">{{ authStore.user?.department?.[0] || 'Central de Regulação e Marcação' }}</p>
+              <p class="text-gray-800 font-medium leading-snug">{{ setorDaSessao }}</p>
             </div>
           </div>
           <div class="flex items-start">
@@ -95,6 +95,9 @@ import {
   IdentificationIcon,
   ChevronDownIcon,
 } from '@heroicons/vue/24/outline';
+import { nomesDosPerfis } from '../domain/acessoSigex';
+import { setoresDemo } from '../data/acessoSigexDemo';
+import { useAcessoSigexDemo } from '../stores/acessoSigexDemo';
 import { useAuthStore } from '../stores/auth';
 
 const route = useRoute();
@@ -102,20 +105,14 @@ const router = useRouter();
 const authStore = useAuthStore();
 const isOpen = ref(false);
 
-const userName = computed(() => {
-  return (
-    authStore.user?.givenName?.[0] ||
-    authStore.user?.username ||
-    'Marcadora A'
-  );
-});
-
-const userSubtitle = computed(() => {
-  return (
-    authStore.user?.title?.[0] ||
-    'Usuária de demonstração'
-  );
-});
+const demo = useAcessoSigexDemo();
+const userName = computed(() => demo.identidade?.nome || authStore.user?.givenName?.[0]
+  || authStore.user?.displayName?.[0] || authStore.user?.username || 'Sessão');
+const userSubtitle = computed(() => authStore.sessaoSigex
+  ? nomesDosPerfis[authStore.sessaoSigex.perfil]
+  : authStore.user?.title?.[0] || 'Sessão institucional');
+const setorDaSessao = computed(() => setoresDemo.find(setor => setor.id === authStore.sessaoSigex?.setorId)?.nome
+  || authStore.user?.department?.[0] || (authStore.pode('tecnica.acessar') ? 'SETISD' : 'Não informado'));
 
 const userInitials = computed(() => {
   const nome = userName.value;

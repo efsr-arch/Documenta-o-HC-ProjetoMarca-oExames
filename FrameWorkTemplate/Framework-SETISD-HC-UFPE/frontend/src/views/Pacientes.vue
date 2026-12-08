@@ -61,11 +61,15 @@
 import { ref, onMounted } from 'vue';
 import { useToast } from 'vue-toastification';
 import api from '../services/api';
+import { useAuthStore } from '../stores/auth';
+import { permiteRota } from '../router';
 import Card from '../components/Card.vue';
 import DataTable from '../components/DataTable.vue';
 import Button from '../components/Button.vue';
 
 const toast = useToast();
+const auth = useAuthStore();
+const autorizar = () => permiteRota(auth, '/exemplo');
 
 const pacienteCodigoInput = ref(null);
 const loadingPaciente = ref(false);
@@ -82,7 +86,7 @@ const pacientes = ref([]);
 
 onMounted(async () => {
   try {
-    const { data } = await api.get('/api/pacientes');
+    const { data } = await api.get('/api/pacientes', { autorizar });
     pacientes.value = data;
   } catch (error) {
     toast.error('Falha ao carregar a lista de pacientes.');
@@ -97,7 +101,7 @@ const fetchPacientePorCodigo = async () => {
   loadingPaciente.value = true;
   pacienteDetalhe.value = null; // Clear previous details
   try {
-    const { data } = await api.get(`/api/pacientes/${pacienteCodigoInput.value}`);
+    const { data } = await api.get(`/api/pacientes/${pacienteCodigoInput.value}`, { autorizar });
     pacienteDetalhe.value = data;
     toast.success(`Paciente encontrado: ${data.nome}`);
   } catch (error) {
