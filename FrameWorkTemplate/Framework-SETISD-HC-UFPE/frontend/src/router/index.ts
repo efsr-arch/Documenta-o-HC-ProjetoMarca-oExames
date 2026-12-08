@@ -74,6 +74,11 @@ const router = createRouter({
       meta: { ...privada('preparo.configurar'), avisoInstitucional: true },
     },
     {
+      path: '/coordenacao/prioridade', name: 'Configuração de prioridade',
+      component: () => import('../views/ConfigurarPrioridade.vue'),
+      meta: { ...privada('prioridade.configurar'), avisoInstitucional: true },
+    },
+    {
       path: '/administracao', name: 'Administração', component: () => import('../views/AdministracaoSetisd.vue'),
       meta: privada('tecnica.acessar'),
     },

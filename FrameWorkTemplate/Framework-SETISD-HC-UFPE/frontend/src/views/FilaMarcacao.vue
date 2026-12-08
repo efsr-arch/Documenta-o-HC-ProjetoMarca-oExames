@@ -38,7 +38,7 @@
         <div class="tabela">
           <table>
             <caption class="sr-only">Solicitações para marcação de exames</caption>
-            <thead><tr><th scope="col">Protocolo</th><th scope="col">Paciente</th><th scope="col">Exame / clínica</th><th scope="col">Solicitação</th><th scope="col">Situação</th><th scope="col">Responsável</th><th scope="col">Ações</th></tr></thead>
+            <thead><tr><th scope="col">Protocolo</th><th scope="col">Paciente</th><th scope="col">Exame / clínica</th><th scope="col">Solicitação</th><th scope="col">Situação</th><th scope="col">Responsável</th><th scope="col" aria-sort="descending">Prioridade</th><th scope="col">Ações</th></tr></thead>
             <tbody>
               <tr v-for="item in itensPagina" :key="item.id">
                 <td class="protocolo">#{{ item.codigoExterno ?? item.id }}</td><td>{{ item.paciente }}</td>
@@ -49,9 +49,15 @@
                 <td>{{ formatarData(item.data) }}</td>
                 <td><span class="situacao" :class="{ analise: item.situacao === 'Em análise' }">{{ item.situacao }}</span></td>
                 <td>{{ item.responsavel }}</td>
+                <td>
+                  <IndicadorPrioridade :valor="filas.resultadoPrioridade(item.id)?.pontuacao ?? null"
+                    :texto-ausente="filas.resultadoPrioridade(item.id)?.incompleta ? undefined : 'Indisponível'" />
+                  <span v-if="filas.resultadoPrioridade(item.id)?.incompleta && filas.resultadoPrioridade(item.id)?.pontuacao != null"
+                    class="text-xs text-stone-700">Há itens a conferir</span>
+                </td>
                 <td><RouterLink :to="{ name: 'Detalhes da Solicitação', params: { id: item.id }, query: route.query }" class="acao" :aria-label="'Ver detalhes do protocolo ' + (item.codigoExterno ?? item.id)">Ver detalhes</RouterLink></td>
               </tr>
-              <tr v-if="!filtradas.length"><td colspan="7" class="vazio"><strong>Nenhuma solicitação encontrada</strong><p>Ajuste a busca ou limpe os filtros para visualizar a fila.</p></td></tr>
+              <tr v-if="!filtradas.length"><td colspan="8" class="vazio"><strong>Nenhuma solicitação encontrada</strong><p>Ajuste a busca ou limpe os filtros para visualizar a fila.</p></td></tr>
             </tbody>
           </table>
         </div>
@@ -97,6 +103,20 @@
             <div><dt>Agendamento no AGHUx</dt><dd>Não informado</dd></div>
             <div><dt>Comunicação ao paciente</dt><dd>{{ selecionada.origem ? "Não informado" : "Pendente" }}</dd></div>
           </dl>
+          <section v-if="prioridadeSelecionada" class="mt-4 space-y-2" aria-labelledby="titulo-prioridade-protocolo">
+            <h3 id="titulo-prioridade-protocolo" class="text-sm font-bold">Prioridade operacional</h3>
+            <ul class="space-y-2">
+              <li v-for="item in prioridadeSelecionada.itens" :key="item.id" class="rounded-lg border border-stone-200 p-2 text-sm">
+                <p class="font-semibold">{{ item.nome }}</p>
+                <IndicadorPrioridade :valor="item.resultado?.pontuacao ?? null"
+                  :texto-ausente="item.resultado ? undefined : 'Indisponível para recálculo'" />
+                <p v-if="item.resultado?.faltantes.length" class="mt-1">
+                  Critérios a conferir · {{ item.resultado.faltantes.map(criterio => rotulosPrioridade[criterio]).join(', ') }}
+                </p>
+                <p v-if="item.resultado" class="text-xs text-stone-600">Versão {{ item.resultado.versao }}<span v-if="item.congelada"> · Resultado congelado</span></p>
+              </li>
+            </ul>
+          </section>
           <section v-if="podeCopiarPreparo" class="mt-4 space-y-2" aria-labelledby="titulo-preparo">
             <h3 id="titulo-preparo" class="text-sm font-bold">Preparo do exame</h3>
             <PreparoExame v-for="exame in examesParaPreparo(selecionada, catalogo.resolver)" :key="selecionada.id + ':' + exame.id + ':' + (exame.preparo?.numero ?? '')"
@@ -126,6 +146,8 @@ import { computed, reactive, ref, watch } from 'vue';
 import { useRoute, useRouter, RouterLink } from 'vue-router';
 import { ClipboardDocumentListIcon, ClockIcon, MagnifyingGlassIcon } from '@heroicons/vue/24/outline';
 import Card from '../components/Card.vue';
+import IndicadorPrioridade from '../components/IndicadorPrioridade.vue';
+import { rotulosPrioridade } from '../domain/prioridade';
 import PreparoExame from '../components/PreparoExame.vue';
 import { examesParaPreparo } from '../services/preparoExames';
 import { nomesExames } from '../types/solicitacao';
@@ -155,6 +177,7 @@ const itensPagina = computed(() => filtradas.value.slice((pagina.value - 1) * ta
 const inicio = computed(() => filtradas.value.length ? (pagina.value - 1) * tamanhoPagina + 1 : 0);
 const fim = computed(() => Math.min(pagina.value * tamanhoPagina, filtradas.value.length));
 const selecionada = computed(() => filas.marcacao.find(item => item.id === route.params.id));
+const prioridadeSelecionada = computed(() => selecionada.value && filas.resultadoPrioridade(selecionada.value.id));
 const indicadores = computed(() => [
   { titulo: 'Solicitações na fila', valor: filtradas.value.length, legenda: 'Conforme os filtros selecionados', icone: ClipboardDocumentListIcon },
   { titulo: 'Pendentes', valor: filtradas.value.filter(item => item.situacao === 'Pendente').length, legenda: 'Aguardando conferência', icone: ClockIcon },

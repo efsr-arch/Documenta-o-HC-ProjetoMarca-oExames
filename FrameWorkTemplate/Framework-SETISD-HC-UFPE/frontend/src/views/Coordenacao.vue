@@ -36,6 +36,13 @@ const setor = computed(() => setoresDemo.find(item => item.id === auth.sessaoSig
         Preparos dos exames
       </RouterLink>
       <RouterLink
+        v-if="auth.pode('prioridade.configurar')"
+        :to="{ name: 'Configuração de prioridade' }"
+        class="mt-4 mr-3 inline-flex rounded-lg bg-paper-primary px-4 py-2 text-sm font-semibold text-white"
+      >
+        Configuração de prioridade
+      </RouterLink>
+      <RouterLink
         v-if="auth.pode('relatorio.gerencial')"
         to="/relatorios"
         class="mt-4 inline-flex rounded-lg bg-paper-primary px-4 py-2 text-sm font-semibold text-white"

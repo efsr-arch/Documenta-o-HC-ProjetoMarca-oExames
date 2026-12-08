@@ -71,18 +71,20 @@
               <th scope="col">Protocolo</th>
               <th scope="col">Paciente</th>
               <th scope="col">Exame</th>
-              <th scope="col" :aria-sort="menorPrimeiro ? 'ascending' : 'descending'">
+              <th scope="col" :aria-sort="ordemEspera === 'prioridade' ? 'none' : ordemEspera">
                 <button
                   type="button"
                   class="ordenar"
-                  :aria-label="menorPrimeiro ? 'Ordenar por maior espera' : 'Ordenar por menor espera'"
-                  @click="menorPrimeiro = !menorPrimeiro"
+                  :aria-label="ordemEspera === 'ascending' ? 'Ordenar por maior espera' : 'Ordenar por menor espera'"
+                  @click="alternarOrdemTemporal"
                 >
                   Tempo de espera
-                  <ChevronDownIcon class="h-3 w-3" :class="{ 'rotate-180': menorPrimeiro }" aria-hidden="true" />
+                  <ChevronDownIcon class="h-3 w-3" :class="{ 'rotate-180': ordemEspera === 'ascending' }" aria-hidden="true" />
                 </button>
               </th>
-              <th scope="col">Indicador</th>
+              <th scope="col" :aria-sort="ordemEspera === 'prioridade' ? 'descending' : 'none'">
+                <button type="button" class="ordenar" @click="ordemEspera = 'prioridade'">Prioridade</button>
+              </th>
               <th scope="col">Situação</th>
               <th scope="col">Ações</th>
             </tr>
@@ -94,10 +96,7 @@
               <td>{{ item.exame }}</td>
               <td>{{ formatarDias(item.diasCorridos) }}</td>
               <td>
-                <div class="pontuacao">
-                  <div class="trilho" aria-hidden="true"><span :style="{ width: (item.prioridade + '%') }"></span></div>
-                  <strong>{{ item.prioridade }}/100</strong>
-                </div>
+                <IndicadorPrioridade :valor="filas.resultadoPrioridade(item.id)?.pontuacao ?? null" />
               </td>
               <td><span class="situacao">{{ item.situacao }}</span></td>
               <td>
@@ -141,7 +140,7 @@
           </footer>
         </template>
         <template v-else>
-          <DetalhesEspera :item="selecionada" />
+          <DetalhesEspera :item="selecionada" :prioridade="filas.resultadoPrioridade(selecionada.id)" />
           <footer>
             <button ref="encaminhar" type="button" class="acao primaria" @click="abrirConfirmacao">Encaminhar para a Fila de Marcação</button>
           </footer>
@@ -160,6 +159,7 @@ import { ArrowDownTrayIcon, ChevronDownIcon, ClipboardDocumentListIcon, ClockIco
 import { useToast } from 'vue-toastification';
 import Button from '../components/Button.vue';
 import Card from '../components/Card.vue';
+import IndicadorPrioridade from '../components/IndicadorPrioridade.vue';
 import DetalhesEspera from '../components/fila-espera/DetalhesEspera.vue';
 import { filtrarSolicitacoes } from '../data/filaMarcacao';
 import { useAuthStore } from '../stores/auth';
@@ -177,7 +177,10 @@ const faixasEspera = [
   { rotulo: '15 dias ou mais', inicio: 15, fim: Infinity },
 ];
 const faixaEspera = ref<(typeof faixasEspera)[number] | ''>('');
-const menorPrimeiro = ref(false);
+const ordemEspera = ref<'prioridade' | 'ascending' | 'descending'>('prioridade');
+function alternarOrdemTemporal(): void {
+  ordemEspera.value = ordemEspera.value === 'ascending' ? 'descending' : 'ascending';
+}
 const pagina = ref(1);
 const tamanhoPagina = 5;
 const dialogo = ref<HTMLDialogElement>();
@@ -196,7 +199,8 @@ const filtradas = computed(() => {
   const resultado = faixa
     ? itens.filter(item => item.diasCorridos >= faixa.inicio && item.diasCorridos <= faixa.fim)
     : itens;
-  return resultado.sort((a, b) => menorPrimeiro.value
+  if (ordemEspera.value === 'prioridade') return resultado;
+  return resultado.sort((a, b) => ordemEspera.value === 'ascending'
     ? a.diasCorridos - b.diasCorridos
     : b.diasCorridos - a.diasCorridos);
 });
@@ -211,7 +215,7 @@ const indicadores = computed(() => [
   { titulo: 'Exames monitorados', valor: resumoEspera.value.totalExames, legenda: 'Tipos distintos', icone: ClipboardDocumentListIcon },
 ]);
 
-watch([filtros, faixaEspera, menorPrimeiro], () => { pagina.value = 1; });
+watch([filtros, faixaEspera, ordemEspera], () => { pagina.value = 1; });
 watch(totalPaginas, total => { pagina.value = Math.min(pagina.value, total); });
 
 function formatarDias(dias: number): string {
@@ -261,7 +265,7 @@ function exportarLista(): void {
   if (!auth.pode('fila.operar')) return;
   const colunas = ['Protocolo', 'Paciente', 'Exame', 'Clínica', 'Data original', 'Dias corridos', 'Indicador (0–100)', 'Situação'];
   const linhas = filtradas.value.map(item => [
-    '#' + item.id, item.paciente, item.exame, item.clinica, item.data, item.diasCorridos, item.prioridade, item.situacao,
+    '#' + item.id, item.paciente, item.exame, item.clinica, item.data, item.diasCorridos, filas.resultadoPrioridade(item.id)?.pontuacao ?? 'Incompleta', item.situacao,
   ]);
   const csv = [colunas, ...linhas].map(linha =>
     linha.map(campo => '"' + String(campo).replaceAll('"', '""') + '"').join(',')
@@ -278,7 +282,6 @@ function exportarLista(): void {
 
 <style scoped>
 .fila-espera {
-  --gradiente-prioridade: linear-gradient(90deg, #eab66f, #d35137 52%, #a71f2a);
   display: grid;
   min-width: 0;
   gap: 17px;
@@ -321,9 +324,6 @@ td { height: 59px; padding: 10px 12px; border-bottom: 1px solid #eee2d7; color: 
 tbody tr:last-child td { border-bottom: 0; }
 tbody tr:hover { background: #fcf7f0; }
 .protocolo { font-weight: 800; }
-.pontuacao { display: flex; align-items: center; gap: 8px; color: #743638; font-size: 11px; }
-.trilho { width: 93px; height: 9px; overflow: hidden; border-radius: 10px; background: #efe2d8; }
-.trilho span { display: block; height: 100%; border-radius: inherit; background: var(--gradiente-prioridade); }
 .situacao { display: inline-block; padding: 4px 9px; border-radius: 7px; background: #ffeed6; color: #89511a; font-size: 10px; font-weight: 800; }
 .rodape-tabela { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding-top: 17px; }
 .primaria { background: var(--color-paper-primary); border-color: var(--color-paper-primary); color: white; }
