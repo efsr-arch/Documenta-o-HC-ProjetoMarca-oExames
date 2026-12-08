@@ -1,7 +1,8 @@
 import { defineStore } from 'pinia';
-import { computed, ref } from 'vue';
+import { computed, reactive, ref } from 'vue';
 import { identidadesDemo, setoresDemo, vinculosIniciaisDemo, type VinculoDemo } from '../data/acessoSigexDemo';
 import { nomesDosPerfis, pode, type SessaoSigex } from '../domain/acessoSigex';
+import { criarRegistroDePedidos, dominioDemo, type FiltrosAcesso, type PedidoDeAcesso } from '../domain/solicitacaoAcesso';
 
 export const modoDemoHabilitado = import.meta.env.VITE_SIGEX_DEMO === '1';
 
@@ -14,13 +15,20 @@ interface RegistroProvisionamento {
 
 export const useAcessoSigexDemo = defineStore('acessoSigexDemo', () => {
   const vinculos = ref(vinculosIniciaisDemo.map(vinculo => ({ ...vinculo })));
+  const possuiVinculo = (id: string) => vinculos.value.some(vinculo => vinculo.identidadeId === id);
+  const pedidos = criarRegistroDePedidos(
+    ({ identificacaoFuncional, email }) =>
+      possuiVinculo(identificacaoFuncional) || possuiVinculo(email.slice(0, -(dominioDemo.length + 1))),
+    reactive<PedidoDeAcesso[]>([]),
+    vinculo => { vinculos.value.push(vinculo); },
+  );
   const identidadeId = ref<string | null>(null);
   const provisionamentos = ref<RegistroProvisionamento[]>([]);
   const identidade = computed(() => identidadesDemo.find(item => item.id === identidadeId.value));
   const sessao = computed<SessaoSigex | null>(() => {
     if (!modoDemoHabilitado || !identidade.value) return null;
     const vinculo = vinculos.value.find(item => item.identidadeId === identidadeId.value);
-    return vinculo ? { ...vinculo, modo: 'demonstracao' } : null;
+    return vinculo ? Object.freeze({ ...vinculo, modo: 'demonstracao' }) : null;
   });
 
   const equipeTecnica = computed(() => pode(sessao.value, 'tecnica.acessar')
@@ -75,6 +83,15 @@ export const useAcessoSigexDemo = defineStore('acessoSigexDemo', () => {
       identidadeId.value = autenticada.identidadeId;
     },
     modoDemoHabilitado,
-    possuiVinculo: (id: string) => vinculos.value.some(vinculo => vinculo.identidadeId === id),
+    solicitarAcesso(entrada: unknown): string {
+      if (!modoDemoHabilitado || sessao.value) {
+        throw new Error('A solicitação demonstrativa está indisponível para esta sessão.');
+      }
+      return pedidos.solicitar(entrada);
+    },
+    listarPendentes: () => pedidos.listarPendentes(sessao.value),
+    listarPedidos: (filtros?: FiltrosAcesso, pagina?: number) => pedidos.listarPedidos(sessao.value, filtros, pagina),
+    listarEventos: (pedidoId: string) => pedidos.listarEventos(sessao.value, pedidoId),
+    decidirPedido: (entrada: unknown) => pedidos.decidirPedido(sessao.value, entrada),
   };
 });

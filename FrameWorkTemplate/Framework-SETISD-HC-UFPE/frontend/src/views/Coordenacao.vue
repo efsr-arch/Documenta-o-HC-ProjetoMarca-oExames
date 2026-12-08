@@ -15,6 +15,13 @@ const setor = computed(() => setoresDemo.find(item => item.id === auth.sessaoSig
       <h2 class="text-lg font-semibold text-paper-text">{{ setor?.nome }}</h2>
       <p class="mt-2 text-sm text-stone-600">A supervisão demonstrativa está limitada a este setor.</p>
       <RouterLink
+        v-if="auth.pode('acesso.decidir')"
+        :to="{ name: 'Solicitações de acesso' }"
+        class="mt-4 mr-3 inline-flex rounded-lg bg-paper-primary px-4 py-2 text-sm font-semibold text-white"
+      >
+        Solicitações de acesso
+      </RouterLink>
+      <RouterLink
         v-if="auth.pode('relatorio.gerencial')"
         to="/relatorios"
         class="mt-4 inline-flex rounded-lg bg-paper-primary px-4 py-2 text-sm font-semibold text-white"

@@ -12,6 +12,7 @@ const credenciais: readonly CredencialDemo[] = [
   { usuario: 'admin', senha: 'admin', identidadeId: 'demo-setisd' },
   { usuario: 'inativa', senha: 'senha-demo', identidadeId: 'demo-inativa' },
   { usuario: 'sem-vinculo', senha: 'senha-demo', identidadeId: 'demo-sem-vinculo' },
+  { usuario: 'recusa-demo', senha: 'recusa123', identidadeId: 'demo-acesso-recusado' },
 ];
 
 /** Retorna o vínculo sintético conhecido apenas para credenciais válidas e demo habilitada. */

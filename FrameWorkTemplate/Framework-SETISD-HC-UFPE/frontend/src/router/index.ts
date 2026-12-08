@@ -60,6 +60,11 @@ const router = createRouter({
       meta: privada('coordenacao.acessar'),
     },
     {
+      path: '/coordenacao/solicitacoes-de-acesso', name: 'Solicitações de acesso',
+      component: () => import('../views/SolicitacoesAcesso.vue'),
+      meta: privada('acesso.decidir'),
+    },
+    {
       path: '/administracao', name: 'Administração', component: () => import('../views/AdministracaoSetisd.vue'),
       meta: privada('tecnica.acessar'),
     },
