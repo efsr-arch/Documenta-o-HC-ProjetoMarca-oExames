@@ -8,6 +8,7 @@ declare module 'vue-router' {
     requiresAuth?: boolean;
     capacidades?: readonly Capacidade[];
     exemploInstitucional?: boolean;
+    avisoEquipeInstitucional?: boolean;
   }
 }
 
@@ -65,6 +66,10 @@ const router = createRouter({
       meta: privada('acesso.decidir'),
     },
     {
+      path: '/coordenacao/equipe', name: 'Equipe', component: () => import('../views/Equipe.vue'),
+      meta: { ...privada('equipe.gerenciar'), avisoEquipeInstitucional: true },
+    },
+    {
       path: '/administracao', name: 'Administração', component: () => import('../views/AdministracaoSetisd.vue'),
       meta: privada('tecnica.acessar'),
     },
@@ -94,6 +99,7 @@ function decidirAcesso(auth: ReturnType<typeof useAuthStore>, meta: RouteMeta): 
   if (meta.exemploInstitucional && (!auth.institucionalAutenticada || auth.pode('tecnica.acessar'))) {
     return 'acesso_negado';
   }
+  if (meta.avisoEquipeInstitucional && auth.institucionalAutenticada) return 'permitida';
   if (meta.capacidades && !meta.capacidades.some(capacidade => auth.pode(capacidade))) {
     return 'acesso_negado';
   }

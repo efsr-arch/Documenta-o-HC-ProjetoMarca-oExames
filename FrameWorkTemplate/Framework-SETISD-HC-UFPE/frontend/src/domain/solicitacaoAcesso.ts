@@ -76,7 +76,7 @@ function verificarIdentidade(pedido: PedidoDeAcesso): string {
 export function criarRegistroDePedidos(
   vinculada: (dados: DadosSolicitacaoAcesso) => boolean,
   pedidos: PedidoDeAcesso[] = [],
-  conceder?: (vinculo: VinculoDemo) => void,
+  conceder?: (vinculo: VinculoDemo, ingressoEm: string) => void,
 ) {
   const eventos: EventoDeAcesso[] = [];
   const pedidosDoSetor = (sessao: SessaoSigex | null) =>
@@ -164,7 +164,7 @@ export function criarRegistroDePedidos(
       const evento = prepararEvento(atualizado, pedido, vinculoNovo);
       if (vinculoNovo) {
         if (!conceder) throw new Error('O registro de vínculos está indisponível.');
-        conceder(vinculoNovo);
+        conceder(vinculoNovo, evento.horario);
       }
       pedidos[indice] = atualizado;
       eventos.push(evento);

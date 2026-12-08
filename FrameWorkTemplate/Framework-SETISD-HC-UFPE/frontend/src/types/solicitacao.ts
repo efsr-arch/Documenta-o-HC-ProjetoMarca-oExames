@@ -1,3 +1,8 @@
+export interface AtribuicaoFila {
+  vinculoId: string;
+  revisao: number;
+}
+
 export interface ItemExame {
   id: string;
   linha: number;
@@ -23,6 +28,7 @@ export interface SolicitacaoFila {
   solicitante?: { codigo: string | null; nome: string | null };
   situacao: string;
   responsavel: string;
+  atribuicao?: AtribuicaoFila;
   loteId?: number;
   informacoesPendentes?: string[];
 }

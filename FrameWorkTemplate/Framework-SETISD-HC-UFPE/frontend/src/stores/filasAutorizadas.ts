@@ -1,10 +1,13 @@
-import { computed, watch } from 'vue';
+import { computed, reactive, watch } from 'vue';
 import { defineStore } from 'pinia';
 import type { Capacidade } from '../domain/acessoSigex';
 import { dadosIniciaisDemo, setoresDemo } from '../data/acessoSigexDemo';
 import { useAuthStore } from './auth';
 import { criarStoreFilas, useFilasStore } from './filas';
 import { resumirEspera } from '../data/filaEspera';
+
+import { criarRegistroRedistribuicao, type EventoRedistribuicao } from '../domain/redistribuicaoDemo';
+import { useAcessoSigexDemo } from './acessoSigexDemo';
 
 const filasPorSetor = new Map<string, typeof useFilasStore>(setoresDemo.map(({ id }) => [
   id,
@@ -13,6 +16,8 @@ const filasPorSetor = new Map<string, typeof useFilasStore>(setoresDemo.map(({ i
 
 export const useFilasAutorizadas = defineStore('filasAutorizadas', () => {
   const auth = useAuthStore();
+  const demo = useAcessoSigexDemo();
+  const redistribuicao = criarRegistroRedistribuicao(reactive<EventoRedistribuicao[]>([]));
 
   /** Obtém exclusivamente a coleção do setor autorizado para a operação. */
   function obterFilas(capacidade: Capacidade) {
@@ -22,7 +27,11 @@ export const useFilasAutorizadas = defineStore('filasAutorizadas', () => {
   }
 
   const espera = computed(() => obterFilas('fila.operar')?.espera ?? []);
-  const marcacao = computed(() => obterFilas('solicitacao.ler')?.marcacao ?? []);
+  const marcacao = computed(() => {
+    const setorId = auth.sessaoSigex?.setorId;
+    const filas = obterFilas('solicitacao.ler');
+    return setorId && filas ? redistribuicao.projetar(setorId, filas.marcacao) : [];
+  });
   const previaImportacao = computed(() => obterFilas('solicitacao.importar')?.previaImportacao ?? null);
   const lotesImportados = computed(() => obterFilas('solicitacao.importar')?.lotesImportados ?? []);
   const resumoEspera = computed(() => resumirEspera(espera.value));
@@ -55,6 +64,13 @@ export const useFilasAutorizadas = defineStore('filasAutorizadas', () => {
   }
 
   return {
+    listarAtribuidas: (vinculoId: string) => redistribuicao.listarAtribuidas(
+      auth.sessaoSigex, obterFilas('equipe.gerenciar')?.marcacao ?? [], demo.marcadorasDoSetor(), vinculoId,
+    ),
+    redistribuir: (entrada: unknown) => redistribuicao.redistribuir(
+      auth.sessaoSigex, obterFilas('equipe.gerenciar')?.marcacao ?? [], demo.marcadorasDoSetor(), entrada,
+    ),
+    eventosRedistribuicao: () => redistribuicao.eventosDoSetor(auth.sessaoSigex),
     espera, marcacao, resumoEspera, previaImportacao, lotesImportados,
     encaminhar, previsualizarImportacao, cancelarImportacao, confirmarImportacao,
   };

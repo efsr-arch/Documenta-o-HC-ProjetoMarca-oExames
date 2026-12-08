@@ -1,9 +1,11 @@
+import { idVinculoDemo } from './acessoSigexDemo';
 import { dataNoIntervalo, type IntervaloDatas } from './intervaloDatas';
 
 import { nomesExames, type SolicitacaoFila } from '../types/solicitacao';
 
 export const solicitacoesDemonstrativas: SolicitacaoFila[] = [
-  { id: '000134', paciente: 'Paciente 001', exame: 'Tomografia', codigoPreparoLocal: 'demo-tomografia', clinica: 'Oncologia', data: '2026-10-22', situacao: 'Em análise', responsavel: 'Marcadora A' },
+  { id: '000134', paciente: 'Paciente 001', exame: 'Tomografia', codigoPreparoLocal: 'demo-tomografia', clinica: 'Oncologia', data: '2026-10-22', situacao: 'Em análise', responsavel: 'Marcadora A',
+    atribuicao: { vinculoId: idVinculoDemo('demo-marcadora'), revisao: 1 } },
   { id: '000135', paciente: 'Paciente 002', exame: 'Ressonância', clinica: 'Neurologia', data: '2026-10-22', situacao: 'Pendente', responsavel: 'Não atribuído' },
   { id: '000136', paciente: 'Paciente 003', exame: 'Ultrassonografia', clinica: 'Nefrologia', data: '2026-10-23', situacao: 'Pendente', responsavel: 'Marcadora B' },
   { id: '000137', paciente: 'Paciente 004', exame: 'Tomografia', clinica: 'Transplante', data: '2026-10-23', situacao: 'Em análise', responsavel: 'Marcadora B' },
