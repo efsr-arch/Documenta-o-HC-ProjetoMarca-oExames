@@ -24,6 +24,10 @@ const router = createRouter({
       meta: { layout: 'LoginLayout' },
     },
     {
+      path: '/solicitar-acesso', name: 'Solicitar acesso', component: () => import('../views/SolicitarAcesso.vue'),
+      meta: { layout: 'LoginLayout' },
+    },
+    {
       path: '/visao-geral', name: 'Visão Geral', component: () => import('../views/VisaoGeralAcesso.vue'),
       meta: privada('visao.operacional', 'indicador.agregado'),
     },

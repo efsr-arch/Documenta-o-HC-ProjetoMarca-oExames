@@ -72,5 +72,7 @@ export const useAcessoSigexDemo = defineStore('acessoSigexDemo', () => {
     identidade, sessao, equipeTecnica, identidadesDisponiveis,
     opcoesLogin: modoDemoHabilitado ? identidadesDemo : [],
     entrar, sair, provisionarCoordenadora,
+    modoDemoHabilitado,
+    possuiVinculo: (id: string) => vinculos.value.some(vinculo => vinculo.identidadeId === id),
   };
 });

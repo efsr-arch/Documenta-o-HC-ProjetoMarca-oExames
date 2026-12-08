@@ -59,6 +59,7 @@
         </select>
         <Button type="submit" :disabled="loading || !identidadeDemo">Entrar na demonstração</Button>
       </form>
+      <RouterLink to="/solicitar-acesso" class="mt-5 inline-block font-semibold text-paper-primary underline">Solicitar acesso</RouterLink>
     </Card>
     <div v-if="error" class="mt-4 bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded relative" role="alert">
       <strong class="font-bold">Erro: </strong>
