@@ -6,47 +6,81 @@ import { analisarCsvAghu, criarSolicitacaoAghu, type LoteAghu } from '../service
 import { useGestaoVagasStore } from './gestaoVagas';
 import type { SolicitacaoEspera } from '../types/filaEspera';
 import type { SolicitacaoFila } from '../types/solicitacao';
+import { registrarExame } from '../data/examesConfiguraveis';
+import { chavePreparo } from '../domain/catalogoConfiguravel';
 
 interface PreviaImportacao extends LoteAghu {
   reimportado: boolean;
 }
 
-export const useFilasStore = defineStore('filas', () => {
-  const encaminhadas = ref<SolicitacaoFila[]>([]);
-  const importadas = ref<SolicitacaoFila[]>([]);
-  const devolvidas = ref<SolicitacaoEspera[]>([]);
-  const idsOcultosMarcacao = ref<string[]>([]);
-  const lotesImportados = ref<(LoteAghu & { id: number })[]>([]);
-  const previaImportacao = ref<PreviaImportacao | null>(null);
-  const arquivosConfirmados = new Set<string>();
-  let conteudoEmAnalise = '';
-
-  const espera = computed(() => {
-    const idsEncaminhados = new Set(encaminhadas.value.map(item => item.id));
-    const base = solicitacoesEspera.filter(item => !idsEncaminhados.has(item.id));
-    const extras = devolvidas.value.filter(item => !idsEncaminhados.has(item.id));
-    return [...extras, ...base];
-  });
-  const resumoEspera = computed(() => resumirEspera(espera.value));
-  const marcacao = computed(() => {
-    const ocultos = new Set(idsOcultosMarcacao.value);
-    return [...encaminhadas.value, ...importadas.value, ...solicitacoesDemonstrativas]
-      .filter(item => !ocultos.has(item.id));
-  });
-
-  function encaminhar(id: string): boolean {
-    const item = espera.value.find(solicitacao => solicitacao.id === id);
-    if (!item) return false;
-
-    devolvidas.value = devolvidas.value.filter(solicitacao => solicitacao.id !== id);
-    idsOcultosMarcacao.value = idsOcultosMarcacao.value.filter(ocultoId => ocultoId !== id);
-    encaminhadas.value.unshift({
-      ...item,
-      situacao: 'Pendente',
-      responsavel: 'Não atribuído',
+/** Cria uma coleção de filas independente para um recorte operacional. */
+export function criarStoreFilas(id: string, incluirDadosIniciais: boolean) {
+  return defineStore(id, () => {
+    const encaminhadas = ref<SolicitacaoFila[]>([]);
+    const importadas = ref<SolicitacaoFila[]>([]);
+    const devolvidas = ref<SolicitacaoEspera[]>([]);
+    const idsOcultosMarcacao = ref<string[]>([]);
+    const lotesImportados = ref<(LoteAghu & { id: number })[]>([]);
+    const previaImportacao = ref<PreviaImportacao | null>(null);
+    const arquivosConfirmados = new Set<string>();
+    let conteudoEmAnalise = '';
+    const espera = computed(() => {
+      const idsEncaminhados = new Set(
+        encaminhadas.value.map(item => item.id)
+      );
+    const base = incluirDadosIniciais
+    ? solicitacoesEspera.filter(
+        item => !idsEncaminhados.has(item.id)
+      )
+    : [];
+    const extras = devolvidas.value.filter(
+    item => !idsEncaminhados.has(item.id)
+    );
+    const idsExtras = new Set(extras.map(item => item.id));
+    return [
+    ...extras,
+    ...base.filter(item => !idsExtras.has(item.id)),
+    ];
     });
-    return true;
-  }
+    const resumoEspera = computed(() =>
+      resumirEspera(espera.value)
+    );
+    const marcacao = computed(() => {
+      const ocultos = new Set(idsOcultosMarcacao.value);
+    const base = [
+    ...importadas.value,
+    ...(incluirDadosIniciais
+      ? solicitacoesDemonstrativas
+      : []),
+     ];
+    return [
+      ...encaminhadas.value,
+      ...base.filter(item => !ocultos.has(item.id)),
+    ];
+    });
+    function moverParaMarcacao(id: string): boolean {
+  const item = espera.value.find(
+    solicitacao => solicitacao.id === id
+  );
+
+  if (!item) return false;
+
+  devolvidas.value = devolvidas.value.filter(
+    solicitacao => solicitacao.id !== id
+  );
+
+  encaminhadas.value.unshift({
+    ...item,
+    situacao: 'Pendente',
+    responsavel: 'Não atribuído',
+  });
+
+  return true;
+}
+
+function encaminhar(id: string): boolean {
+  return encaminharComGestao(id).ok;
+}
 
   function encaminharComGestao(
     id: string,
@@ -93,7 +127,7 @@ export const useFilasStore = defineStore('filas', () => {
       vagasRestantes = consumo.vagasRestantes;
     }
 
-    encaminhar(id);
+    moverParaMarcacao(id);
     return { ok: true, vagasRestantes };
   }
 
@@ -120,7 +154,11 @@ export const useFilasStore = defineStore('filas', () => {
       idsOcultosMarcacao.value.push(id);
     }
 
-    const existeNaBaseEspera = solicitacoesEspera.some(solicitacao => solicitacao.id === id);
+    const existeNaBaseEspera =
+    incluirDadosIniciais &&
+    solicitacoesEspera.some(
+    solicitacao => solicitacao.id === id
+    );
     if (!existeNaBaseEspera && !devolvidas.value.some(solicitacao => solicitacao.id === id)) {
       devolvidas.value.unshift({
         ...item,
@@ -155,37 +193,57 @@ export const useFilasStore = defineStore('filas', () => {
     previaImportacao.value = null;
     conteudoEmAnalise = '';
   }
-
-  function previsualizarImportacao(conteudo: string, arquivo: string): void {
-    cancelarImportacao();
-    const lote = analisarCsvAghu(conteudo, arquivo);
-    conteudoEmAnalise = conteudo.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n').trimEnd();
-    const reimportado = arquivosConfirmados.has(conteudoEmAnalise);
-    const codigosAnteriores = new Set(lotesImportados.value.flatMap(anterior => anterior.grupos.map(grupo => grupo.codigo)));
-    for (const grupo of lote.grupos) {
-      if (reimportado) grupo.motivos.push('Este arquivo já foi confirmado nesta sessão.');
-      else if (grupo.codigo && codigosAnteriores.has(grupo.codigo)) {
-        grupo.motivos.push('Código da solicitação já encontrado em lote anterior. Confira os itens antes de vincular.');
+     
+   function previsualizarImportacao(conteudo: string, arquivo: string): void {
+      cancelarImportacao();
+      const lote = analisarCsvAghu(conteudo, arquivo);
+      conteudoEmAnalise = conteudo.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n').trimEnd();
+      const reimportado = arquivosConfirmados.has(conteudoEmAnalise);
+      const codigosAnteriores = new Set(lotesImportados.value.flatMap(anterior => anterior.grupos.map(grupo => grupo.codigo)));
+      for (const grupo of lote.grupos) {
+        if (reimportado) grupo.motivos.push('Este arquivo já foi confirmado nesta sessão.');
+        else if (grupo.codigo && codigosAnteriores.has(grupo.codigo)) {
+          grupo.motivos.push('Código da solicitação já encontrado em lote anterior. Confira os itens antes de vincular.');
+        }
       }
+      previaImportacao.value = { ...lote, reimportado };
     }
-    previaImportacao.value = { ...lote, reimportado };
-  }
 
-  function confirmarImportacao(): number {
-    const previa = previaImportacao.value;
-    if (!previa || previa.reimportado) return 0;
-    const { arquivo, totalLinhas, totalSolicitacoes, totalItens, grupos } = previa;
-    const id = lotesImportados.value.length + 1;
-    const aptas = grupos.filter(grupo => !grupo.motivos.length).map(grupo => criarSolicitacaoAghu(grupo, id));
-    importadas.value.unshift(...aptas);
-    lotesImportados.value.push({ id, arquivo, totalLinhas, totalSolicitacoes, totalItens, grupos });
-    arquivosConfirmados.add(conteudoEmAnalise);
-    cancelarImportacao();
-    return aptas.length;
-  }
-
+    function confirmarImportacao(): number {
+      const previa = previaImportacao.value;
+      if (!previa || previa.reimportado) return 0;
+      const { arquivo, totalLinhas, totalSolicitacoes, totalItens, grupos } = previa;
+      const id = lotesImportados.value.length + 1;
+      const aptas = grupos.filter(grupo => !grupo.motivos.length).map(grupo => criarSolicitacaoAghu(grupo, id));
+      for (const solicitacao of aptas) {
+        for (const exame of solicitacao.exames ?? []) {
+          if (exame.codigo && exame.nome) {
+            registrarExame({ sistema: 'AGHU', codigo: exame.codigo, nomeExame: exame.nome,
+              chave: chavePreparo('AGHU', exame.codigo), cadastro: 'importacao_confirmada' });
+          }
+        }
+      }
+      importadas.value.unshift(...aptas);
+      lotesImportados.value.push({ id, arquivo, totalLinhas, totalSolicitacoes, totalItens, grupos });
+      arquivosConfirmados.add(conteudoEmAnalise);
+      cancelarImportacao();
+      return aptas.length;
+    }
   return {
-    encaminhadas, espera, resumoEspera, marcacao, encaminhar, encaminharComGestao, devolverParaEspera,
-    previaImportacao, lotesImportados, previsualizarImportacao, cancelarImportacao, confirmarImportacao,
+    encaminhadas,
+    espera,
+    resumoEspera,
+    marcacao,
+    encaminhar,
+    encaminharComGestao,
+    devolverParaEspera,
+    previaImportacao,
+    lotesImportados,
+    previsualizarImportacao,
+    cancelarImportacao,
+    confirmarImportacao,
   };
-});
+  });
+}
+
+export const useFilasStore = criarStoreFilas('filas', true);

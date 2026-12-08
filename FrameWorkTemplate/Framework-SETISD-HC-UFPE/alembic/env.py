@@ -26,6 +26,9 @@ if config.config_file_name is not None:
 # add your model's MetaData object here
 # for 'autogenerate' support
 from src.resources.database import Base
+import src.models.refresh_token  # noqa: F401
+import src.models.audit_log  # noqa: F401
+import src.models.acompanhamento  # noqa: F401
 target_metadata = Base.metadata
 
 # other values from the config, defined by the needs of env.py,

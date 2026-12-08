@@ -87,21 +87,62 @@ Framework-SETISD-HC-UFPE/
 
 ## 🚦 Início Rápido (Quick Start)
 
-### 1. Configuração do Ambiente
+### 1. Pré-requisitos
+
+Em Linux, instale Bash 4.3+, curl, uv, Python 3.13 ou superior (o uv pode
+instalá-lo automaticamente), Node.js 20+ e npm. No primeiro uso, o uv e o npm
+podem precisar de acesso aos seus repositórios de pacotes.
+
 ```bash
-# Clone o repositório
 git clone https://github.com/HCUFPE/Framework-SETISD-HC-UFPE.git
 cd Framework-SETISD-HC-UFPE
-
-# Copie o arquivo de exemplo de ambiente
-cp .env.example .env
-```
-
-### 2. Executar em Modo Desenvolvimento (Hot Reload)
-Executa o Backend (`http://localhost:8000`) e o Frontend Vite (`http://localhost:5173`) em paralelo:
-```bash
+git switch feat/gestao-coordenacao
 ./dev.sh
 ```
+
+### 2. Desenvolvimento com hot reload
+
+`./dev.sh` sincroniza o backend com `uv sync --locked` e roda `npm ci` no
+frontend quando a instalação precisa ser refeita, usando o lockfile versionado.
+O terminal anuncia os endereços quando o Vite, o FastAPI e o proxy de API
+estiverem disponíveis.
+
+- [Login demonstrativo](http://127.0.0.14:5173/login)
+- [Saúde do backend demonstrativo](http://127.0.0.14:8000/api/health)
+- Pressione **Ctrl+C** no terminal para encerrar os dois servidores. Se uma porta
+  estiver ocupada, o script indica o endereço em conflito e encerra.
+
+A demonstração ignora arquivos `.env` pessoais, usa apenas dados sintéticos e
+um SQLite temporário, com AD, AGHU, Oracle e PostgreSQL institucional desativados.
+Os servidores escutam em loopback. As contas abaixo são fictícias.
+
+| Usuário | Senha | Perfil ou estado inicial |
+| --- | --- | --- |
+| `marcadora01` | `marcadora123` | Marcadora ativa |
+| `marcadora02` | `marcadora123` | Marcadora ativa |
+| `marcadora03` | `marcadora123` | Marcadora ativa do setor B (isolamento) |
+| `coordenadora` | `coord123` | Coordenadora ativa |
+| `admin` | `admin` | Administrador SETISD ativo |
+| `sem-vinculo` | `senha-demo` | Sem vínculo |
+| `recusa-demo` | `recusa123` | Sem vínculo, identidade para o cenário de recusa |
+| `inativa` | `senha-demo` | Marcadora inativa do setor A |
+
+Pedidos, decisões, vínculos, atribuições, preparos e pesos da F04 ficam em
+memória na aba atual. Para testar o fluxo com vários perfis, faça logout pelo
+aplicativo e entre com outro usuário na mesma aba. Recarregar a página, abrir
+outra aba ou reiniciar a aplicação começa com o estado original.
+
+Para desenvolvimento institucional, configure o `.env` a partir de
+`.env.example` com os parâmetros autorizados do seu ambiente e execute:
+
+```bash
+./dev.sh --institutional
+```
+
+Use o [login institucional](http://localhost:5173/login) e a
+[saúde do backend institucional](http://127.0.0.1:8000/api/health).
+O modo institucional usa o fluxo existente de configuração e autenticação.
+Os hosts locais distintos isolam os cookies do navegador entre os modos.
 
 ### 3. Rodar a Suíte de Testes Automatizados
 ```bash

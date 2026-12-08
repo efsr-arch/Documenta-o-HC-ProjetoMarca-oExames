@@ -1,12 +1,17 @@
 export interface PreparoExame {
   sistema: 'AGHU' | 'local';
   codigo: string;
+  contexto?: string;
+  tipo?: 'instrucoes' | 'sem_preparo_explicito';
+  numero?: number;
   nomeExame: string;
   instrucoes: string;
   recomendacoes?: string;
   fonte: string;
   validacao: 'demonstrativo' | 'oficial';
 }
+
+export const DECLARACAO_SEM_PREPARO = 'Declaração sintética de ausência de necessidade de preparo';
 
 export const AVISO_PREPARO_DEMONSTRATIVO = 'CONTEÚDO DEMONSTRATIVO — IMPRÓPRIO PARA ENCAMINHAMENTO REAL';
 

@@ -36,9 +36,10 @@ export const statusDisponiveis: StatusUsuario[] = ['Ativo', 'Inativo'];
 export const usuariosDemonstrativos: UsuarioAdmin[] = [
   { id: 'u1', nome: 'Marcadora A', perfil: 'Marcadora', status: 'Ativo', ultimoAcesso: '—' },
   { id: 'u2', nome: 'Marcadora B', perfil: 'Marcadora', status: 'Ativo', ultimoAcesso: '—' },
+  { id: 'u6', nome: 'Marcadora C', perfil: 'Marcadora', status: 'Ativo', ultimoAcesso: '—' },
   { id: 'u3', nome: 'Coordenadora', perfil: 'Coordenação', status: 'Ativo', ultimoAcesso: '—' },
   { id: 'u4', nome: 'Administrador', perfil: 'Administrador', status: 'Ativo', ultimoAcesso: '—' },
-  { id: 'u5', nome: 'Marcadora C', perfil: 'Marcadora', status: 'Inativo', ultimoAcesso: '—' },
+  { id: 'u5', nome: 'Marcadora inativa', perfil: 'Marcadora', status: 'Inativo', ultimoAcesso: '—' },
 ];
 
 export const perfisDeAcesso = [

@@ -40,6 +40,7 @@ class Settings:
     JWT_SECRET: str = os.getenv("JWT_SECRET", "super-secret-key-change-in-production")
     JWT_EXP_HOURS: int = int(os.getenv("JWT_EXP_HOURS", "24"))
     REFRESH_TOKEN_EXP_DAYS: int = int(os.getenv("REFRESH_TOKEN_EXP_DAYS", "30"))
+    SIGEX_DEMO_PROXY_TOKEN: str = os.getenv("SIGEX_DEMO_PROXY_TOKEN", "") if ENV == "development" else ""
 
     @classmethod
     def validate_config(cls):

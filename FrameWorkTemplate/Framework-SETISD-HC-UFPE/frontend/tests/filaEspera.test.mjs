@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createPinia } from 'pinia';
+import { avaliarProtocolo, pesosIniciais } from '../src/domain/prioridade.ts';
 import { useFilasStore } from '../src/stores/filas.ts';
 import { filtrarSolicitacoes } from '../src/data/filaMarcacao.ts';
 
@@ -8,7 +9,7 @@ test('calcula os indicadores da fila e usa somente pontuações da escala demons
   const filas = useFilasStore(createPinia());
   assert.deepEqual(filas.resumoEspera, { total: 8, maiorEspera: 18, totalExames: 4 });
   assert.deepEqual(
-    [...new Set(filas.espera.map(item => item.prioridade))].sort((a, b) => a - b),
+    [...new Set(filas.espera.map(item => avaliarProtocolo(item, pesosIniciais, 1).pontuacao))].sort((a, b) => a - b),
     [0, 20, 40, 60, 80, 100],
   );
 });

@@ -159,18 +159,31 @@
                 <th scope="col">Protocolo</th>
                 <th scope="col">Paciente</th>
                 <th scope="col">Exame</th>
-                <th scope="col" :aria-sort="menorPrimeiro ? 'ascending' : 'descending'">
+                <th scope="col" :aria-sort="ordemEspera === 'prioridade' ? 'none' : ordemEspera">
                   <button
                     type="button"
                     class="ordenar"
-                    :aria-label="menorPrimeiro ? 'Ordenar por maior espera' : 'Ordenar por menor espera'"
-                    @click="menorPrimeiro = !menorPrimeiro"
+                    :aria-label="ordemEspera === 'ascending' ? 'Ordenar por maior espera' : 'Ordenar por menor espera'"
+                    @click="alternarOrdemTemporal"
                   >
                     Tempo de espera
-                    <ChevronDownIcon class="h-3 w-3" :class="{ 'rotate-180': menorPrimeiro }" aria-hidden="true" />
+                    <ChevronDownIcon
+                      class="h-3 w-3"
+                      :class="{ 'rotate-180': ordemEspera === 'ascending' }"
+                      aria-hidden="true"
+                    />
                   </button>
                 </th>
-                <th scope="col">Indicador</th>
+
+              <th scope="col" :aria-sort="ordemEspera === 'prioridade' ? 'descending' : 'none'">
+                <button
+                  type="button"
+                  class="ordenar"
+                  @click="ordemEspera = 'prioridade'"
+                >
+                  Prioridade
+                </button>
+              </th>   
                 <th scope="col">Vaga / Capacidade</th>
                 <th scope="col">Incompatibilidade</th>
                 <th scope="col">Situação</th>
@@ -184,10 +197,9 @@
                 <td>{{ item.exame }}</td>
                 <td>{{ formatarDias(item.diasCorridos) }}</td>
                 <td>
-                  <div class="pontuacao">
-                    <div class="trilho" aria-hidden="true"><span :style="{ width: (item.prioridade + '%') }"></span></div>
-                    <strong>{{ item.prioridade }}/100</strong>
-                  </div>
+                  <IndicadorPrioridade
+                  :valor="filas.resultadoPrioridade(item.id)?.pontuacao ?? null"
+                  />
                 </td>
                 <td>
                   <span class="badge-celula" :class="classeBadgeVaga(analise.disponibilidade)">
@@ -292,6 +304,7 @@
         <template v-else>
           <DetalhesEspera
             :item="selecionada"
+            :prioridade="filas.resultadoPrioridade(selecionada.id)"
             :analise="analiseSelecionada"
             :condicoes="gestao.condicoesDoProtocolo(selecionada.id)"
             @abrir-vaga-extra="abrirVagaExtraNoModal"
@@ -345,17 +358,20 @@ import Button from '../components/Button.vue';
 import Card from '../components/Card.vue';
 import FiltroIntervaloDatas from '../components/FiltroIntervaloDatas.vue';
 import PaginacaoTabela from '../components/PaginacaoTabela.vue';
+import IndicadorPrioridade from '../components/IndicadorPrioridade.vue';
 import DetalhesEspera from '../components/fila-espera/DetalhesEspera.vue';
 import PainelCapacidadeVagas from '../components/fila-espera/PainelCapacidadeVagas.vue';
 import PainelIncompatibilidades from '../components/fila-espera/PainelIncompatibilidades.vue';
 import { resumirEspera } from '../data/filaEspera';
 import { filtrarSolicitacoes } from '../data/filaMarcacao';
-import { useFilasStore } from '../stores/filas';
 import { useGestaoVagasStore } from '../stores/gestaoVagas';
+import { useAuthStore } from '../stores/auth';
+import { useFilasAutorizadas } from '../stores/filasAutorizadas';
 import type { SolicitacaoEspera } from '../types/filaEspera';
 import type { AnaliseDisponibilidade, AnaliseSolicitacao, StatusGrade } from '../types/gestaoVagas';
 
-const filas = useFilasStore();
+const filas = useFilasAutorizadas();
+const auth = useAuthStore();
 const gestao = useGestaoVagasStore();
 const toast = useToast();
 
@@ -370,7 +386,10 @@ const faixasEspera = [
 const faixaEspera = ref<(typeof faixasEspera)[number] | ''>('');
 const filtroVaga = ref<'' | 'com-vaga' | 'sem-vaga'>('');
 const filtroIncompatibilidade = ref<'' | 'aptas' | 'alerta' | 'bloqueante'>('');
-const menorPrimeiro = ref(false);
+const ordemEspera = ref<'prioridade' | 'ascending' | 'descending'>('prioridade');
+function alternarOrdemTemporal(): void {
+  ordemEspera.value = ordemEspera.value === 'ascending' ? 'descending' : 'ascending';
+}
 const pagina = ref(1);
 const tamanhoPagina = 5;
 
@@ -426,9 +445,15 @@ const filtradas = computed(() => {
     return true;
   });
 
-  return resultado.sort((a, b) => menorPrimeiro.value
+  if (ordemEspera.value === 'prioridade') {
+  return resultado;
+}
+
+return resultado.sort((a, b) =>
+  ordemEspera.value === 'ascending'
     ? a.diasCorridos - b.diasCorridos
-    : b.diasCorridos - a.diasCorridos);
+    : b.diasCorridos - a.diasCorridos
+);
 });
 
 const totalPaginas = computed(() => Math.max(1, Math.ceil(filtradas.value.length / tamanhoPagina)));
@@ -479,7 +504,18 @@ const indicadores = computed(() => [
   },
 ]);
 
-watch([filtros, faixaEspera, filtroVaga, filtroIncompatibilidade, menorPrimeiro], () => { pagina.value = 1; });
+watch(
+  [
+    filtros,
+    faixaEspera,
+    filtroVaga,
+    filtroIncompatibilidade,
+    ordemEspera,
+  ],
+  () => {
+    pagina.value = 1;
+  }
+);
 watch(totalPaginas, total => { pagina.value = Math.min(pagina.value, total); });
 
 function formatarDias(dias: number): string {
@@ -575,6 +611,7 @@ function irParaCapacidade(): void {
 }
 
 async function confirmarEncaminhamento(): Promise<void> {
+  if (!auth.pode('fila.operar')) return;
   const item = selecionada.value;
   if (!item) return;
 
@@ -597,6 +634,7 @@ async function confirmarEncaminhamento(): Promise<void> {
 }
 
 function exportarLista(): void {
+  if (!auth.pode('fila.operar')) return;
   const colunas = [
     'Protocolo',
     'Paciente',
@@ -618,7 +656,7 @@ function exportarLista(): void {
       item.clinica,
       item.data,
       item.diasCorridos,
-      item.prioridade,
+      filas.resultadoPrioridade(item.id)?.pontuacao ?? 'Incompleta',
       textoBadgeVaga(analise.disponibilidade),
       textoBadgeIncompatibilidade(analise),
       item.situacao,
@@ -639,7 +677,6 @@ function exportarLista(): void {
 
 <style scoped>
 .fila-espera {
-  --gradiente-prioridade: linear-gradient(90deg, #eab66f, #d35137 52%, #a71f2a);
   display: grid;
   min-width: 0;
   gap: 17px;
@@ -705,9 +742,6 @@ td { height: 59px; padding: 10px 12px; border-bottom: 1px solid #eee2d7; color: 
 tbody tr:last-child td { border-bottom: 0; }
 tbody tr:hover { background: #fcf7f0; }
 .protocolo { font-weight: 800; }
-.pontuacao { display: flex; align-items: center; gap: 8px; color: #743638; font-size: 11px; }
-.trilho { width: 84px; height: 9px; overflow: hidden; border-radius: 10px; background: #efe2d8; }
-.trilho span { display: block; height: 100%; border-radius: inherit; background: var(--gradiente-prioridade); }
 .situacao { display: inline-block; padding: 4px 9px; border-radius: 7px; background: #ffeed6; color: #89511a; font-size: 10px; font-weight: 800; }
 .badge-celula { display: inline-block; padding: 4px 9px; border-radius: 7px; font-size: 10.5px; font-weight: 800; }
 .badge-celula.ok { background: #e0eee2; color: #2d6a4f; }
