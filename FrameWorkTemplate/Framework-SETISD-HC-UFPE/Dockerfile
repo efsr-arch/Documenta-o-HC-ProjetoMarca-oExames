@@ -7,10 +7,11 @@ WORKDIR /app
 # Copia estrutura para o build do frontend gerar arquivos em /src/static/dist
 COPY src ./src
 COPY frontend/package*.json ./frontend/
-RUN cd frontend && npm install
+RUN cd frontend && npm ci
 
 COPY frontend ./frontend
-RUN cd frontend && npm run build
+ARG VITE_SIGEX_DEMO=0
+RUN cd frontend && VITE_SIGEX_DEMO="$VITE_SIGEX_DEMO" npm run build
 
 # ============================
 # 2. BACKEND & RUNTIME FINAL

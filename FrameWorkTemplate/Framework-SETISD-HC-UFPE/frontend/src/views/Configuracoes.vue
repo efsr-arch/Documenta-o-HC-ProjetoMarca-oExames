@@ -343,7 +343,9 @@ const searchADUser = async () => {
   adSearchData.value = null;
 
   try {
-    const response = await api.get<ADUserData>(`/api/admin/ad-user-search/${encodeURIComponent(username)}`);
+    const response = await api.get<ADUserData>(`/api/admin/ad-user-search/${encodeURIComponent(username)}`, {
+      autorizar: () => authStore.pode('configuracao.institucional'),
+    });
     const data = response.data;
 
     if (data && data.exists) {

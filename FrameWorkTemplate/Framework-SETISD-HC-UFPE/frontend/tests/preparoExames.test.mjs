@@ -2,7 +2,16 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createPinia } from 'pinia';
 import { useFilasStore } from '../src/stores/filas.ts';
-import { examesParaPreparo, formatarPreparo, copiarPreparo } from '../src/services/preparoExames.ts';
+import { examesParaPreparo as resolverExames, formatarPreparo, copiarPreparo } from '../src/services/preparoExames.ts';
+
+import { chavePreparo, criarCatalogoConfiguravel } from '../src/domain/catalogoConfiguravel.ts';
+
+const catalogo = criarCatalogoConfiguravel();
+const sessao = {
+  identidadeId: 'demo-marcadora', perfil: 'marcadora', setorId: 'setor-demo-a', modo: 'demonstracao', ativo: true,
+};
+const examesParaPreparo = solicitacao => resolverExames(solicitacao,
+  (sistema, codigo, contexto) => catalogo.lerVigente(sessao, chavePreparo(sistema, codigo, contexto)));
 
 const cabecalho = 'prontuario,nome,telefone,cidade,estado,codigo_solicitacao,data_solicitao,unidade_solicitante,codigo_exame,nome_exame,id_funcionario,nome_funcionario';
 const linha = (codigo, nome) => ['00123', 'Paciente fictício', '', '', '', 'TESTE100', '2026-10-23 09:00:00.000', 'Unidade fictícia', codigo, nome, '', ''].join(',');

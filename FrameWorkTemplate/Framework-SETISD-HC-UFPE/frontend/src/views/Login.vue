@@ -1,9 +1,15 @@
 <template>
-  <div class="w-full max-w-md">
+  <div class="w-full max-w-md px-4 py-5">
     <Card>
       <template #header>
         <h1 class="text-xl font-semibold text-center">Login</h1>
       </template>
+      <p v-if="route.query.aviso === 'sessao'" class="mb-4 text-sm text-stone-700" role="status">
+        Entre com uma sessão autorizada para acessar esta área.
+      </p>
+      <p v-if="authStore.avisoRestauracao" role="status" class="mb-4 text-sm text-stone-700">
+        {{ authStore.avisoRestauracao }}
+      </p>
       <form @submit.prevent="handleLogin">
         <div class="mb-4">
           <label class="block text-sm font-bold mb-2" for="username">
@@ -22,7 +28,7 @@
             </button>
           </div>
         </div>
-        <div class="mb-6">
+        <div v-if="!demo.modoDemoHabilitado" class="mb-6">
           <label class="flex items-center">
             <input type="checkbox" v-model="rememberMe" class="form-checkbox h-5 w-5 text-orange-600">
             <span class="ml-2 text-sm">Lembrar de mim</span>
@@ -43,6 +49,10 @@
           </Button>
         </div>
       </form>
+      <p v-if="demo.modoDemoHabilitado" class="mt-4 text-xs text-stone-600">
+        Ambiente demonstrativo. Use credenciais sintéticas. Esta sessão é local ao navegador e não autoriza APIs institucionais.
+      </p>
+      <RouterLink to="/solicitar-acesso" class="mt-5 inline-block font-semibold text-paper-primary underline">Solicitar acesso</RouterLink>
     </Card>
     <div v-if="error" class="mt-4 bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded relative" role="alert">
       <strong class="font-bold">Erro: </strong>
@@ -59,7 +69,8 @@
 
 <script setup lang="ts">
 import { ref, computed } from 'vue';
-import { useRouter } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
+import { useAcessoSigexDemo } from '../stores/acessoSigexDemo';
 import { useAuthStore } from '../stores/auth';
 import Card from '../components/Card.vue';
 import Button from '../components/Button.vue';
@@ -74,6 +85,8 @@ const loading = ref(false);
 const passwordVisible = ref(false);
 
 const router = useRouter();
+const route = useRoute();
+const demo = useAcessoSigexDemo();
 const authStore = useAuthStore();
 
 const passwordFieldType = computed(() => passwordVisible.value ? 'text' : 'password');

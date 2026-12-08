@@ -106,6 +106,8 @@
 
 <script setup lang="ts">
 import FiltroIntervaloDatas from '../components/FiltroIntervaloDatas.vue';
+import { dadosIniciaisDemo } from '../data/acessoSigexDemo';
+import { useAuthStore } from '../stores/auth';
 import { formatarDataCivil } from '../data/intervaloDatas';
 import { computed, ref } from 'vue';
 import { ArrowDownTrayIcon, ChartBarIcon, XMarkIcon } from '@heroicons/vue/24/outline';
@@ -124,7 +126,9 @@ import {
 } from '../services/relatoriosService';
 import type { KpiIndicador } from '../types/visaoGeral';
 
-const opcoes = obterOpcoesRelatorio();
+const auth = useAuthStore();
+const temDadosIniciais = auth.pode('relatorio.gerencial', dadosIniciaisDemo);
+const opcoes = temDadosIniciais ? obterOpcoesRelatorio() : { exames: [], marcadoras: [] };
 const filtros = ref({ ...filtrosIniciaisRelatorio });
 const filtrosAplicados = ref({ ...filtrosIniciaisRelatorio });
 const exportacaoConcluida = ref(false);
@@ -144,7 +148,7 @@ const filtrosAlterados = computed(() => filtros.value.dataInicial || filtros.val
   filtros.value[campo] !== filtrosIniciaisRelatorio[campo]
   || filtrosAplicados.value[campo] !== filtrosIniciaisRelatorio[campo],
 ));
-const resumo = computed(() => consultarRelatorio(filtrosAplicados.value));
+const resumo = computed(() => consultarRelatorio(filtrosAplicados.value, temDadosIniciais ? undefined : []));
 const recorteExibido = computed(() => {
   const { dataInicial, dataFinal, exame, marcadora } = filtrosAplicados.value;
   const datas = [
@@ -168,6 +172,7 @@ function limparFiltros(): void {
 
 /** Exporta o resumo atualmente exibido. */
 function exportarRelatorio(): void {
+  if (!auth.pode('relatorio.gerencial') || !resumo.value.totais.solicitacoes) return;
   baixarCsvRelatorio(filtrosAplicados.value, resumo.value);
   exportacaoConcluida.value = true;
 }
