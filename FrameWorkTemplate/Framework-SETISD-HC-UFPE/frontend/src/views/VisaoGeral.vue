@@ -68,6 +68,7 @@
       <p v-if="filtros.dataInicial || filtros.dataFinal" role="status" class="text-xs text-paper-text">
         {{ resumo.totalSolicitacoes }} solicitações nas filas de marcação e espera no período.
       </p>
+      <p class="text-xs">Situação atual das filas. As datas selecionam os protocolos pela data de solicitação.</p>
       <!-- Linha 1: 4 Cards de KPI -->
       <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <KpiCard
@@ -106,7 +107,7 @@ import KpiCard from '../components/visao-geral/KpiCard.vue';
 import StatusDonutChart from '../components/visao-geral/StatusDonutChart.vue';
 import ClinicaBarList from '../components/visao-geral/ClinicaBarList.vue';
 import PendenciasCard from '../components/visao-geral/PendenciasCard.vue';
-import { dadosIniciaisDemo } from '../data/acessoSigexDemo';
+import { resumirEntradas } from '../services/entradasRelatorio';
 import { useAuthStore } from '../stores/auth';
 import { useVisaoGeralStore } from '../stores/visaoGeral';
 
@@ -121,8 +122,11 @@ const visaoGeralStore = useVisaoGeralStore();
 const resumo = computed(() => {
   const base = visaoGeralStore.resumo;
   if (!base || !auth.pode('visao.operacional')) return null;
-  if (auth.pode('visao.operacional', dadosIniciaisDemo) && !filtros.dataInicial && !filtros.dataFinal) return base;
-  return resumirFilasNoIntervalo(base, [...filas.marcacao, ...filas.espera], filtros);
+  const registros = [...filas.marcacao, ...filas.espera];
+  const painel = resumirFilasNoIntervalo(base, registros, filtros);
+  const { itens } = resumirEntradas(registros, filtros);
+  painel.kpis.push({ id: 'itens', titulo: 'Itens de exame', valor: itens, subtitulo: 'Por data da solicitação', icone: 'total' });
+  return painel;
 });
 
 onMounted(() => {

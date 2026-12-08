@@ -126,7 +126,7 @@ export function resumirFilasNoIntervalo(
   const pendentes = itens.filter(item => item.situacao === 'Pendente').length;
   const aguardando = itens.filter(item => item.situacao === 'Aguardando vaga').length;
   const analise = itens.filter(item => item.situacao === 'Em análise').length;
-  const quantidades: Record<string, number> = { total: itens.length, pendentes, analise, aguardando };
+  const quantidades: Record<string, number> = { total: itens.length, pendentes, analise, aguardando, outras: itens.length - pendentes - analise - aguardando };
   return {
     ...base,
     totalSolicitacoes: itens.length,
