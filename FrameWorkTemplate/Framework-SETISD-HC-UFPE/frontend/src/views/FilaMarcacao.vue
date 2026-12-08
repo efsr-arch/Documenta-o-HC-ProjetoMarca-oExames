@@ -47,7 +47,16 @@
                   <span class="clinica">{{ item.clinica || item.unidadeSolicitante || 'Não informado' }}</span>
                 </td>
                 <td>{{ formatarData(item.data) }}</td>
-                <td><span class="situacao" :class="{ analise: item.situacao === 'Em análise' }">{{ item.situacao }}</span></td>
+                <td>
+                  <span class="situacao" :class="{ analise: item.situacao === 'Em análise' }">{{ item.situacao }}</span>
+                  <span
+                    v-if="resumoIncompatibilidadeItem(item)"
+                    class="badge-incomp"
+                    :class="resumoIncompatibilidadeItem(item)!.tipo"
+                  >
+                    {{ resumoIncompatibilidadeItem(item)!.texto }}
+                  </span>
+                </td>
                 <td>{{ item.responsavel }}</td>
                 <td><RouterLink :to="{ name: 'Detalhes da Solicitação', params: { id: item.id }, query: route.query }" class="acao" :aria-label="'Ver detalhes do protocolo ' + (item.codigoExterno ?? item.id)">Ver detalhes</RouterLink></td>
               </tr>
@@ -102,6 +111,44 @@
             <PreparoExame v-for="exame in examesParaPreparo(selecionada)" :key="selecionada.id + ':' + exame.id"
               :nome="exame.nome" :codigo="exame.codigo" :preparo="exame.preparo" />
           </section>
+
+          <section v-if="analiseSelecionada" class="mt-4 space-y-2 border-t border-[#eee4db] pt-4" aria-labelledby="titulo-vaga-incomp">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h3 id="titulo-vaga-incomp" class="text-sm font-bold">Capacidade e incompatibilidades</h3>
+              <span class="badge-incomp" :class="analiseSelecionada.disponibilidade.temVaga ? 'ok' : 'bloqueante'">
+                {{
+                  analiseSelecionada.disponibilidade.temVaga
+                    ? analiseSelecionada.disponibilidade.vagasDisponiveis + ' vaga(s) livre(s) na grade'
+                    : 'Sem vaga na grade (' + analiseSelecionada.disponibilidade.statusVaga + ')'
+                }}
+              </span>
+            </div>
+
+            <div v-if="analiseSelecionada.incompatibilidades.length" class="space-y-2">
+              <div
+                v-for="occ in analiseSelecionada.incompatibilidades"
+                :key="occ.regraId"
+                class="rounded-lg border p-2.5 text-xs"
+                :class="occ.resolvida ? 'border-[#cde3d1] bg-[#f4faf5] text-[#2d6a4f]' : occ.severidade === 'bloqueante' ? 'border-[#f0b9be] bg-[#fff6f7] text-[#8f252b]' : 'border-[#f1ce98] bg-[#fff8eb] text-[#805724]'"
+              >
+                <p class="font-bold">{{ occ.titulo }} ({{ occ.resolvida ? 'Liberada' : occ.severidade }})</p>
+                <p class="mt-0.5">{{ occ.motivo }}</p>
+              </div>
+            </div>
+            <p v-else class="text-xs text-[#2d6a4f] bg-[#f4faf5] border border-[#cde3d1] rounded-lg px-3 py-2">
+              Nenhuma incompatibilidade detectada para esta solicitação.
+            </p>
+
+            <div class="pt-1 flex flex-wrap gap-2">
+              <button type="button" class="acao" @click="abrirModalDevolucao">
+                Devolver à Fila de Espera
+              </button>
+              <RouterLink to="/fila-espera" class="acao">
+                Gerenciar vagas e regras
+              </RouterLink>
+            </div>
+          </section>
+
           <div v-if="selecionada.informacoesPendentes?.length" class="aviso">
             <p class="font-semibold">Informações pendentes</p>
             <ul class="mt-1 list-disc pl-4">
@@ -114,6 +161,29 @@
     </template>
     <Card v-else class="painel"><h2>Solicitação não encontrada</h2><p class="subtitulo">O protocolo informado não está na fila. Volte à fila para selecionar uma solicitação.</p></Card>
 
+    <Modal :show="modalDevolucaoAberto" @close="modalDevolucaoAberto = false">
+      <template #header>Devolver à Fila de Espera</template>
+      <div v-if="selecionada" class="space-y-3 text-sm">
+        <p>
+          A solicitação de <strong>{{ selecionada.paciente }}</strong> ({{ selecionada.exame }}) será movida para a
+          <strong>Fila de Espera</strong>. Caso uma vaga tenha sido reservada nesta sessão, ela será liberada na grade.
+        </p>
+        <div>
+          <label class="block text-xs font-bold text-[#62463d] mb-1" for="motivo-devolucao">Motivo da devolução</label>
+          <select id="motivo-devolucao" v-model="motivoDevolucao" class="campo-modal">
+            <option value="Sem vaga disponível no AGHUx">Sem vaga disponível no AGHUx</option>
+            <option value="Incompatibilidade clínica ou de preparo identificada">Incompatibilidade clínica ou de preparo identificada</option>
+            <option value="Grade bloqueada / manutenção de equipamento">Grade bloqueada / manutenção de equipamento</option>
+            <option value="Aguardando contato / ajuste com paciente">Aguardando contato / ajuste com paciente</option>
+          </select>
+        </div>
+      </div>
+      <template #footer>
+        <button type="button" class="acao" @click="modalDevolucaoAberto = false">Cancelar</button>
+        <button type="button" class="acao primaria" @click="confirmarDevolucao">Confirmar devolução</button>
+      </template>
+    </Modal>
+
     <footer> SIGEx-HC · Importações disponíveis nesta sessão <span>Critérios clínicos sujeitos à validação do HC-UFPE</span></footer>
   </section>
 </template>
@@ -125,14 +195,19 @@ import FiltroIntervaloDatas from '../components/FiltroIntervaloDatas.vue';
 import { computed, reactive, ref, watch } from 'vue';
 import { useRoute, useRouter, RouterLink } from 'vue-router';
 import { ClipboardDocumentListIcon, ClockIcon, MagnifyingGlassIcon } from '@heroicons/vue/24/outline';
+import { useToast } from 'vue-toastification';
 import Card from '../components/Card.vue';
+import Modal from '../components/Modal.vue';
 import PreparoExame from '../components/PreparoExame.vue';
 import { examesParaPreparo } from '../services/preparoExames';
-import { nomesExames } from '../types/solicitacao';
+import { nomesExames, type SolicitacaoFila } from '../types/solicitacao';
 import { filtrarSolicitacoes } from '../data/filaMarcacao';
 import { useFilasStore } from '../stores/filas';
+import { useGestaoVagasStore } from '../stores/gestaoVagas';
 
 const filas = useFilasStore();
+const gestao = useGestaoVagasStore();
+const toast = useToast();
 const route = useRoute();
 const router = useRouter();
 const filtros = reactive({
@@ -150,6 +225,42 @@ const itensPagina = computed(() => filtradas.value.slice((pagina.value - 1) * ta
 const inicio = computed(() => filtradas.value.length ? (pagina.value - 1) * tamanhoPagina + 1 : 0);
 const fim = computed(() => Math.min(pagina.value * tamanhoPagina, filtradas.value.length));
 const selecionada = computed(() => filas.marcacao.find(item => item.id === route.params.id));
+const todasSolicitacoes = computed(() => [...filas.espera, ...filas.marcacao]);
+const analiseSelecionada = computed(() =>
+  selecionada.value ? gestao.analisarSolicitacao(selecionada.value, todasSolicitacoes.value) : null,
+);
+
+const modalDevolucaoAberto = ref(false);
+const motivoDevolucao = ref('Sem vaga disponível no AGHUx');
+
+function resumoIncompatibilidadeItem(item: SolicitacaoFila): { tipo: string; texto: string } | null {
+  const analise = gestao.analisarSolicitacao(item, todasSolicitacoes.value);
+  if (analise.bloqueantesPendentes > 0) return { tipo: 'bloqueante', texto: `${analise.bloqueantesPendentes} bloqueante` };
+  if (analise.alertasPendentes > 0) return { tipo: 'alerta', texto: `${analise.alertasPendentes} alerta` };
+  return null;
+}
+
+function abrirModalDevolucao(): void {
+  motivoDevolucao.value = 'Sem vaga disponível no AGHUx';
+  modalDevolucaoAberto.value = true;
+}
+
+function confirmarDevolucao(): void {
+  if (!selecionada.value) return;
+  const res = filas.devolverParaEspera(selecionada.value.id, motivoDevolucao.value);
+  if (!res.ok) {
+    toast.error(res.erro ?? 'Não foi possível devolver a solicitação.');
+    return;
+  }
+  modalDevolucaoAberto.value = false;
+  toast.success(
+    res.vagaLiberada
+      ? 'Solicitação devolvida à Fila de Espera e 1 vaga liberada na grade.'
+      : 'Solicitação devolvida à Fila de Espera.',
+  );
+  void router.push('/fila-marcacao');
+}
+
 const indicadores = computed(() => [
   { titulo: 'Solicitações na fila', valor: filtradas.value.length, legenda: 'Conforme os filtros selecionados', icone: ClipboardDocumentListIcon },
   { titulo: 'Pendentes', valor: filtradas.value.filter(item => item.situacao === 'Pendente').length, legenda: 'Aguardando conferência', icone: ClockIcon },
@@ -212,5 +323,12 @@ dt { font-size: 11px; color: #8a817c; }
 dd { margin-top: 6px; font-size: 13px; font-weight: 700; overflow-wrap: anywhere; }
 .aviso { margin-top: 20px; padding: 12px; background: #fff3dd; color: #806139; font-size: 12px; border-radius: 8px; }
 footer { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; font-size: 11px; color: #938780; }
+.acao.primaria { background: #8f252b; border-color: #8f252b; color: #fff; }
+.acao.primaria:hover { background: #741e23; }
+.badge-incomp { display: inline-block; margin-left: 6px; padding: 3px 7px; border-radius: 6px; font-size: 10px; font-weight: 800; }
+.badge-incomp.bloqueante { background: #fce8ea; color: #9f222d; }
+.badge-incomp.alerta { background: #ffeed6; color: #89511a; }
+.badge-incomp.ok { background: #e0eee2; color: #2d6a4f; }
+.campo-modal { width: 100%; height: 40px; border: 1px solid #ded5ce; border-radius: 8px; background: #fff; padding: 0 12px; font-size: 12.5px; color: #514843; }
 @media (max-width: 480px) { .dados { grid-template-columns: 1fr; } }
 </style>
