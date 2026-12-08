@@ -13,6 +13,7 @@ export interface SolicitacaoFila {
   prontuario?: string | null;
   codigoPaciente?: string | null;
   exame: string;
+  codigoPreparoLocal?: string;
   exames?: ItemExame[];
   clinica: string;
   unidadeSolicitante?: string | null;

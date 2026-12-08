@@ -97,6 +97,11 @@
             <div><dt>Agendamento no AGHUx</dt><dd>Não informado</dd></div>
             <div><dt>Comunicação ao paciente</dt><dd>{{ selecionada.origem ? "Não informado" : "Pendente" }}</dd></div>
           </dl>
+          <section class="mt-4 space-y-2" aria-labelledby="titulo-preparo">
+            <h3 id="titulo-preparo" class="text-sm font-bold">Preparo do exame</h3>
+            <PreparoExame v-for="exame in examesParaPreparo(selecionada)" :key="selecionada.id + ':' + exame.id"
+              :nome="exame.nome" :codigo="exame.codigo" :preparo="exame.preparo" />
+          </section>
           <div v-if="selecionada.informacoesPendentes?.length" class="aviso">
             <p class="font-semibold">Informações pendentes</p>
             <ul class="mt-1 list-disc pl-4">
@@ -121,6 +126,8 @@ import { computed, reactive, ref, watch } from 'vue';
 import { useRoute, useRouter, RouterLink } from 'vue-router';
 import { ClipboardDocumentListIcon, ClockIcon, MagnifyingGlassIcon } from '@heroicons/vue/24/outline';
 import Card from '../components/Card.vue';
+import PreparoExame from '../components/PreparoExame.vue';
+import { examesParaPreparo } from '../services/preparoExames';
 import { nomesExames } from '../types/solicitacao';
 import { filtrarSolicitacoes } from '../data/filaMarcacao';
 import { useFilasStore } from '../stores/filas';
