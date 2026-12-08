@@ -69,6 +69,14 @@ Os gates foram repetidos em uma cópia exportada de `2a1db94`, sem usar o `.env`
 
 Na jornada integrada, a candidata aprovada entra após reativação, recebe a atribuição redistribuída, copia o preparo publicado e encontra `000134` em primeiro com **100/100**. A candidata recusada e a profissional desativada permanecem bloqueadas. O histórico preserva a autora da operação anterior e o perfil SETISD mantém o acesso técnico separado.
 
+## Homologação dos ajustes complementares
+
+A equipe aprovou a demonstração da F04 e os ajustes complementares. Execute `./dev.sh` e abra [a demonstração](http://127.0.0.14:5173/login). A partida foi verificada em cópia limpa, com instalação pelos lockfiles, hot reload, SQLite temporário e encerramento por Ctrl+C. O modo institucional de desenvolvimento é explícito em `./dev.sh --institutional`.
+
+O catálogo aceita cadastro manual e incorpora exames de importações confirmadas. A publicação preserva a chave de origem, código e contexto e o histórico de versões. A equipe da Coordenadora A inclui as Marcadoras A e B e a Marcadora inativa. A Marcadora C mantém o cenário de isolamento do setor B.
+
+Os últimos resultados aprovados foram **98 frontend**, **48 Chromium**, **9 backend** e **SETISD 11/11**, com typecheck, builds Docker das duas variantes e health checks aprovados. Os fluxos de equipe, preparos e prioridade foram conferidos em 1280 e 390 px. Os 15 alertas de dependências já constavam no relatório da F04.1.
+
 ## Ambiente e roteiro
 
 | Variante | Endereço | Porta | Serviço Compose |
@@ -79,7 +87,8 @@ Na jornada integrada, a candidata aprovada entra após reativação, recebe a at
 | Identidade exclusivamente sintética | Usuário | Senha |
 | --- | --- | --- |
 | Marcadora A · setor A | `marcadora01` | `marcadora123` |
-| Marcadora B · setor B | `marcadora02` | `marcadora123` |
+| Marcadora B · setor A | `marcadora02` | `marcadora123` |
+| Marcadora C · setor B | `marcadora03` | `marcadora123` |
 | Coordenadora · setor A | `coordenadora` | `coord123` |
 | Administrador demonstrativo e conta técnica institucional mock | `admin` | `admin` |
 | Marcadora inicialmente inativa | `inativa` | `senha-demo` |
