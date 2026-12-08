@@ -26,6 +26,26 @@ test('busca por nome ou código e filtra situação incluindo exames sem preparo
   assert.deepEqual(registro.buscar(marcadora), []);
 });
 
+test('cadastra novos exames por chave exata e incorpora códigos de lotes confirmados', () => {
+  const registro = criarCatalogoConfiguravel();
+  const manual = registro.cadastrarExame(coord, { sistema: 'local', codigo: 'NOVO-01', contexto: 'adulto', nomeExame: 'Exame novo' });
+  assert.equal(registro.buscar(coord, { busca: 'NOVO-01' })[0].cadastro, 'manual');
+  assert.equal(registro.detalhar(coord, manual).exame.contexto, 'adulto');
+  assert.throws(() => registro.cadastrarExame(coord, { sistema: 'local', codigo: 'NOVO-01', contexto: 'adulto', nomeExame: 'Outro nome' }), /associados/i);
+  registro.registrarImportados([{ codigo: 'AGHU-900', nome: 'Exame importado' }, { codigo: 'AGHU-901', nome: null }]);
+  const importado = registro.buscar(coord, { busca: 'AGHU-900' })[0];
+  assert.equal(importado.cadastro, 'importacao_confirmada');
+  assert.equal(importado.sistema, 'AGHU');
+  assert.equal(registro.buscar(coord, { busca: 'AGHU-901' }).length, 0);
+  const rascunho = registro.salvarRascunho(coord, { chave: importado.chave, setorId, revisao: 1,
+    tipo: 'instrucoes', texto: 'Conteúdo sintético fornecido pela equipe.', fonte: 'Equipe autorizada', motivo });
+  for (const [revisao, acao] of [[2,'solicitar_validacao'],[3,'autorizar_sinteticamente'],[4,'publicar']]) {
+    registro.transicionar(coord, { chave: importado.chave, setorId, versaoId: rascunho, revisao, acao, motivo });
+  }
+  assert.equal(registro.lerVigente(marcadora, importado.chave).instrucoes, 'Conteúdo sintético fornecido pela equipe.');
+  assert.equal(registro.lerVigente(marcadora, chavePreparo('AGHU', 'AGHU-900', 'contexto-desconhecido')), undefined);
+});
+
 test('rascunho não substitui versão vigente; validação, autorização e publicação são explícitas', async () => {
   const registro = criarCatalogoConfiguravel();
   const inicial = registro.lerVigente(marcadora, chave);

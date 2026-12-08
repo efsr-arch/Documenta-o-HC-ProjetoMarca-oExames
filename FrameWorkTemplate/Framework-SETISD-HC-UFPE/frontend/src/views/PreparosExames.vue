@@ -18,6 +18,9 @@ const chave = ref('');
 const revisaoEdicao = ref(1);
 const mensagem = ref('');
 const erro = ref('');
+const erroCadastro = ref('');
+const sucessoCadastro = ref('');
+const novoExame = reactive({ sistema: 'AGHU' as 'AGHU' | 'local', codigo: '', nomeExame: '', contexto: '' });
 const erroCopia = ref(false);
 const textoManual = ref<HTMLTextAreaElement>();
 const motivoOperacao = ref('');
@@ -100,6 +103,21 @@ function salvar(): void {
   }
 }
 
+function cadastrarExame(): void {
+  erroCadastro.value = '';
+  sucessoCadastro.value = '';
+  try {
+    const chaveNova = catalogo.cadastrarExame({ ...novoExame, contexto: novoExame.contexto || undefined });
+    novoExame.codigo = '';
+    novoExame.nomeExame = '';
+    novoExame.contexto = '';
+    chave.value = chaveNova;
+    sucessoCadastro.value = 'Exame cadastrado. Associe uma mensagem de preparo fornecida pela equipe autorizada.';
+  } catch (falha) {
+    erroCadastro.value = falha instanceof Error ? falha.message : 'Não foi possível cadastrar o exame.';
+  }
+}
+
 async function revisar(acao: AcaoPreparo, versao: VersaoPreparo): Promise<void> {
   if (!detalhe.value) return;
   operacao.value = { acao, versao, revisao: detalhe.value.revisao };
@@ -146,6 +164,22 @@ async function confirmar(): Promise<void> {
     </p>
     <template v-else>
       <Card>
+        <form class="space-y-3" @submit.prevent="cadastrarExame">
+          <h2 class="text-lg font-bold">Cadastrar tipo de exame</h2>
+          <p class="text-sm">Informe a origem, o código e o contexto exatos. Nenhuma associação é feita pelo nome.</p>
+          <div class="grid gap-3 sm:grid-cols-2">
+            <label class="text-sm font-semibold">Origem
+              <select v-model="novoExame.sistema" class="mt-1 w-full rounded border border-stone-400 p-2"><option value="AGHU">AGHU</option><option value="local">Local</option></select>
+            </label>
+            <label class="text-sm font-semibold">Código<input v-model="novoExame.codigo" required maxlength="80" class="mt-1 w-full rounded border border-stone-400 p-2"></label>
+            <label class="text-sm font-semibold">Nome do exame<input v-model="novoExame.nomeExame" required maxlength="240" class="mt-1 w-full rounded border border-stone-400 p-2"></label>
+            <label class="text-sm font-semibold">Contexto (opcional)<input v-model="novoExame.contexto" maxlength="160" class="mt-1 w-full rounded border border-stone-400 p-2"></label>
+          </div>
+          <p v-if="erroCadastro" role="alert">{{ erroCadastro }}</p><p v-if="sucessoCadastro" role="status">{{ sucessoCadastro }}</p>
+          <Button type="submit">Cadastrar exame</Button>
+        </form>
+      </Card>
+      <Card>
         <div class="grid gap-4 sm:grid-cols-2">
           <div class="min-w-0">
             <label for="busca-preparos" class="block text-sm font-semibold">Buscar por código ou nome</label>
@@ -166,6 +200,7 @@ async function confirmar(): Promise<void> {
           <Card>
             <h2 class="text-lg font-bold break-words">{{ exame.nomeExame }}</h2>
             <p class="text-sm text-stone-700">{{ exame.sistema }} · {{ exame.codigo }}<span v-if="exame.contexto"> · {{ exame.contexto }}</span></p>
+            <p class="text-xs text-stone-600">{{ exame.cadastro === 'importacao_confirmada' ? 'Identificado em importação confirmada' : exame.cadastro === 'manual' ? 'Cadastro manual' : 'Catálogo sintético inicial' }}</p>
             <p class="mt-2 text-sm font-semibold">{{ exame.vigente ? 'Versão ' + exame.vigente.numero + ' vigente' : exame.ultima ? 'Sem preparo vigente' : 'Sem preparo cadastrado' }}</p>
             <p v-if="exame.ultima && exame.situacao !== 'vigente'" class="text-sm">Versão {{ exame.ultima.numero }} · {{ rotulosSituacao[exame.situacao] }}</p>
             <Button type="button" class="mt-3" :aria-label="'Configurar ' + exame.codigo" @click="abrir(exame.chave)">Configurar</Button>

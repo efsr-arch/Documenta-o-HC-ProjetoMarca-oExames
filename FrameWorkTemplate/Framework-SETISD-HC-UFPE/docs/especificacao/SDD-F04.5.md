@@ -20,6 +20,21 @@ Base homologada: `3d7f336`. Fontes: seção 5 do roadmap, [SDD geral](SDD-F04.md
 
 Dados e revisões são privados à SPA em memória. Trocas de login na mesma aba preservam o registro. Recarregar, fechar ou abrir outra aba usa um estado independente. Sessões simultâneas não compartilham alterações. A F07 cobre persistência, autorização no servidor, auditoria durável e concorrência transacional. O Hospital ainda precisa homologar o fluxo clínico, fontes, responsáveis e contextos oficiais.
 
+## Complemento · Catálogo dinâmico
+
+O catálogo deixa de depender de uma lista fechada de exames sintéticos. A coordenadora pode cadastrar origem, código, nome e contexto explícito; a chave operacional permanece origem + código + contexto. A busca por nome serve somente para localizar o cadastro. Conflito de código/contexto com outro nome é rejeitado e nenhuma instrução é associada pelo nome.
+
+Exames AGHU aptos passam a integrar a busca somente depois da confirmação do lote. A identificação guarda `AGHU`, código e nome, com contexto ausente explicitamente quando a importação não fornece esse campo. Linhas sem código ou nome e códigos com colisão de nome não são incorporados. A solicitação conserva seus códigos e itens; a F03 resolve o preparo vigente por origem/código/contexto e oferece a cópia pelo mesmo formatador. O catálogo não gera recomendações nem textos clínicos.
+
+| Etapa complementar | Evidência |
+| --- | --- |
+| SDD | Inclusão manual, incorporação somente após confirmação e preservação da chave exata especificadas acima. |
+| RED | O catálogo fechado não listava um código manual ou recém-importado. |
+| GREEN | Formulário de cadastro; origem de cadastro exibida; importações confirmadas incorporadas à consulta; publicação e cópia na solicitação correspondente. |
+| REFACTOR | Índice dinâmico único por chave, conflito de código/nome rejeitado, metadados reativos à sessão e resolução sem fallback pelo nome. |
+| Revisão | Revisão de segunda passagem conferiu autorização da coordenadora, associação setorial por código e contexto e manutenção de texto literal. Nenhuma recomendação clínica é criada. |
+| Validação | 98 testes frontend, 48 cenários Chromium e 9 testes backend; typecheck, builds Docker nas duas variantes e auditoria SETISD 11/11. |
+
 ## Registro da execução
 
 | Etapa | Evidência |

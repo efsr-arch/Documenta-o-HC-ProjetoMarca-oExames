@@ -109,6 +109,33 @@ for (const width of [1280, 390]) test('F04.5: edição, validação, cópia na F
   assert.equal(await page.getByRole('button', { name: 'Copiar preparo de Tomografia' }).count(), 0);
 }));
 
+test('F04: importa um exame confirmado, cadastra outro manualmente e publica preparo para cópia', () => comPagina(1280, async page => {
+  await page.goto(demo + '/login');
+  await entrar(page, 'coordenadora', 'coord123');
+  await navegar(page, '/entradas');
+  const cabecalho = 'prontuario,nome,telefone,cidade,estado,codigo_solicitacao,data_solicitao,unidade_solicitante,codigo_exame,nome_exame,id_funcionario,nome_funcionario';
+  const registro = '00123,Paciente sintético,,,,NOVO-EXAME,2026-10-23 09:00:00.000,Unidade teste,NEWAGHU,Exame inédito,,';
+  await page.locator('input[type=file]').setInputFiles({ name: 'exame-confirmado.csv', mimeType: 'text/csv', buffer: Buffer.from(cabecalho + '\n' + registro) });
+  await page.getByRole('button', { name: 'Confirmar importação' }).click();
+  await page.getByRole('status').filter({ hasText: '1 solicitação' }).waitFor();
+  await navegar(page, rota);
+  await page.getByLabel('Buscar por código ou nome').fill('NEWAGHU');
+  await page.getByText('Identificado em importação confirmada', { exact: true }).waitFor();
+  await page.getByRole('button', { name: 'Configurar NEWAGHU' }).click();
+  await page.getByLabel('Mensagem de preparo').fill('Mensagem literal informada pela equipe autorizada.');
+  await page.getByLabel('Fonte da orientação').fill('Profissionais autorizadas do hospital');
+  await page.getByLabel('Motivo da alteração').fill('Cadastro sintético de homologação');
+  await page.getByRole('button', { name: 'Salvar rascunho' }).click();
+  await acao(page, 'Enviar para validação');
+  await acao(page, 'Aplicar autorização sintética');
+  await acao(page, 'Publicar versão');
+  await sair(page);
+  await entrar(page, 'marcadora01', 'marcadora123');
+  await navegar(page, '/solicitacoes/aghu-NOVO-EXAME');
+  await page.getByRole('button', { name: 'Copiar preparo de Exame inédito' }).click();
+  assert.match(await page.evaluate(() => window.textoCopiadoTeste), /Mensagem literal informada pela equipe autorizada/);
+}));
+
 test('F04.5: rota direta e variante institucional com cookie isolado do checkpoint anterior', () => comPagina(1280, async page => {
   await page.goto(demo + rota);
   await page.waitForURL(url => url.pathname === '/login');

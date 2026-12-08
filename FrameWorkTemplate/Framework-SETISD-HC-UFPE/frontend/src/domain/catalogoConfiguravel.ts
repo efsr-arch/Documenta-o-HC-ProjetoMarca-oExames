@@ -1,12 +1,13 @@
 import { z } from 'zod';
 import { dadosIniciaisDemo } from '../data/acessoSigexDemo';
 import { catalogoPreparos, type PreparoExame } from '../data/catalogoPreparos';
+import { definicoesExames, registrarExame, type DefinicaoExame } from '../data/examesConfiguraveis';
 import { pode, type Capacidade, type SessaoSigex } from './acessoSigex';
 
 export const chavePreparo = (sistema: PreparoExame['sistema'], codigo: string, contexto?: string): string =>
   JSON.stringify(contexto === undefined ? [sistema, codigo] : [sistema, codigo, contexto]);
 
-type ExameCatalogo = Pick<PreparoExame, 'sistema' | 'codigo' | 'nomeExame' | 'contexto'> & { chave: string };
+type ExameCatalogo = DefinicaoExame;
 export type EstadoVersao = 'rascunho' | 'aguardando' | 'autorizada' | 'vigente' | 'anterior' | 'substituida' | 'desativada';
 export type SituacaoCatalogo = EstadoVersao | 'sem_preparo';
 export interface VersaoPreparo extends PreparoExame {
@@ -77,11 +78,16 @@ const sementes = new Map(catalogoPreparos.map(preparo => [
   chavePreparo(preparo.sistema, preparo.codigo, preparo.contexto), preparo,
 ]));
 const definicoes: ExameCatalogo[] = Array.from(sementes, ([chave, { sistema, codigo, nomeExame, contexto }]) =>
-  ({ chave, sistema, codigo, nomeExame, contexto }));
+  ({ chave, sistema, codigo, nomeExame, contexto, cadastro: 'semente' as const }));
 definicoes.push({
-  sistema: 'AGHU', codigo: 'DEMC3', nomeExame: 'Exame demonstrativo C', chave: chavePreparo('AGHU', 'DEMC3'),
+  sistema: 'AGHU', codigo: 'DEMC3', nomeExame: 'Exame demonstrativo C', chave: chavePreparo('AGHU', 'DEMC3'), cadastro: 'semente',
 });
 const exames = new Map(definicoes.map(exame => [exame.chave, exame]));
+function incluirDefinicao(exame: DefinicaoExame): void {
+  if (exames.has(exame.chave)) return;
+  exames.set(exame.chave, exame);
+  registrarExame(exame);
+}
 const transicoes = {
   solicitar_validacao: { anterior: 'rascunho', novo: 'aguardando' },
   autorizar_sinteticamente: { anterior: 'aguardando', novo: 'autorizada' },
@@ -93,6 +99,8 @@ const copiarVersoes = (versoes: readonly VersaoPreparo[]) => versoes.map(versao 
 const emValidacao = (versao: VersaoPreparo) => ['rascunho', 'aguardando', 'autorizada'].includes(versao.estado);
 
 export function criarCatalogoConfiguravel(registros = new Map<string, RegistroPreparo>()) {
+  const sincronizarDefinicoes = () => definicoesExames.forEach(incluirDefinicao);
+  sincronizarDefinicoes();
   const indice = (setorId: string, chave: string) => JSON.stringify([setorId, chave]);
 
   function consultar(setorId: string, chave: string): RegistroPreparo {
@@ -136,11 +144,38 @@ export function criarCatalogoConfiguravel(registros = new Map<string, RegistroPr
   }
 
   return {
+    cadastrarExame(sessao: SessaoSigex | null, entrada: unknown) {
+      const schema = z.object({ sistema: z.enum(['AGHU', 'local']), codigo: z.string().trim().min(1).max(80),
+        nomeExame: z.string().trim().min(1).max(240), contexto: z.string().trim().min(1).max(160).optional() }).strict();
+      const resultado = schema.safeParse(entrada);
+      const setorId = escopo(sessao, 'preparo.configurar');
+      if (!resultado.success || !setorId) throw new Error('Informe origem, código e nome do exame válidos.');
+      const dados = resultado.data;
+      const chave = chavePreparo(dados.sistema, dados.codigo, dados.contexto);
+      const existente = exames.get(chave);
+      if (existente) {
+        if (existente.nomeExame !== dados.nomeExame) throw new Error('Este código, origem e contexto já estão associados a outro nome.');
+        return chave;
+      }
+      incluirDefinicao({ ...dados, chave, cadastro: 'manual' });
+      return chave;
+    },
+    registrarImportados(examesImportados: readonly { codigo: string; nome: string | null }[]) {
+      for (const item of examesImportados) {
+        if (!item.codigo.trim() || !item.nome?.trim()) continue;
+        const chave = chavePreparo('AGHU', item.codigo);
+        const existente = exames.get(chave);
+        if (existente && existente.nomeExame !== item.nome) continue;
+        if (!existente) incluirDefinicao({ sistema: 'AGHU', codigo: item.codigo, nomeExame: item.nome, chave,
+          cadastro: 'importacao_confirmada' });
+      }
+    },
     buscar(sessao: SessaoSigex | null, filtros: { busca?: string; situacao?: SituacaoCatalogo } = {}) {
+      sincronizarDefinicoes();
       const setorId = escopo(sessao, 'preparo.configurar');
       if (!setorId) return [];
       const termo = normalizar(filtros.busca ?? '');
-      return definicoes.filter(item => [item.codigo, item.nomeExame].some(campo => normalizar(campo).includes(termo)))
+      return Array.from(exames.values()).filter(item => [item.codigo, item.nomeExame].some(campo => normalizar(campo).includes(termo)))
         .flatMap(exame => {
           const { versoes } = consultar(setorId, exame.chave);
           const vigente = versoes.find(versao => versao.estado === 'vigente');
@@ -152,6 +187,7 @@ export function criarCatalogoConfiguravel(registros = new Map<string, RegistroPr
         });
     },
     detalhar(sessao: SessaoSigex | null, chave: string) {
+      sincronizarDefinicoes();
       const setorId = escopo(sessao, 'preparo.configurar');
       const exame = exames.get(chave);
       if (!setorId || !exame) return null;
@@ -160,6 +196,7 @@ export function criarCatalogoConfiguravel(registros = new Map<string, RegistroPr
         eventos: eventos.map(evento => ({ ...evento, anterior: copiarVersoes(evento.anterior), novo: copiarVersoes(evento.novo) })) };
     },
     lerVigente(sessao: SessaoSigex | null, chave: string, setor?: string): PreparoExame | undefined {
+      sincronizarDefinicoes();
       const setorId = escopo(sessao, 'preparo.copiar', setor);
       if (!setorId || !exames.has(chave)) return undefined;
       const vigente = consultar(setorId, chave).versoes.find(versao => versao.estado === 'vigente');

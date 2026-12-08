@@ -4,6 +4,8 @@ import { solicitacoesEspera, resumirEspera } from '../data/filaEspera';
 import { solicitacoesDemonstrativas } from '../data/filaMarcacao';
 import { analisarCsvAghu, criarSolicitacaoAghu, type LoteAghu } from '../services/importacaoAghu';
 import type { SolicitacaoFila } from '../types/solicitacao';
+import { registrarExame } from '../data/examesConfiguraveis';
+import { chavePreparo } from '../domain/catalogoConfiguravel';
 
 interface PreviaImportacao extends LoteAghu {
   reimportado: boolean;
@@ -65,6 +67,14 @@ export function criarStoreFilas(id: string, incluirDadosIniciais: boolean) {
       const { arquivo, totalLinhas, totalSolicitacoes, totalItens, grupos } = previa;
       const id = lotesImportados.value.length + 1;
       const aptas = grupos.filter(grupo => !grupo.motivos.length).map(grupo => criarSolicitacaoAghu(grupo, id));
+      for (const solicitacao of aptas) {
+        for (const exame of solicitacao.exames ?? []) {
+          if (exame.codigo && exame.nome) {
+            registrarExame({ sistema: 'AGHU', codigo: exame.codigo, nomeExame: exame.nome,
+              chave: chavePreparo('AGHU', exame.codigo), cadastro: 'importacao_confirmada' });
+          }
+        }
+      }
       importadas.value.unshift(...aptas);
       lotesImportados.value.push({ id, arquivo, totalLinhas, totalSolicitacoes, totalItens, grupos });
       arquivosConfirmados.add(conteudoEmAnalise);

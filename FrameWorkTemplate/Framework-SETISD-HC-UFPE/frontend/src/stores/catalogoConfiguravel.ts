@@ -13,6 +13,7 @@ export const useCatalogoConfiguravel = defineStore('catalogoConfiguravel', () =>
 
   return {
     resolver,
+    cadastrarExame: (entrada: unknown) => registro.cadastrarExame(auth.sessaoSigex, entrada),
     buscar: (filtros?: { busca?: string; situacao?: SituacaoCatalogo }) => registro.buscar(auth.sessaoSigex, filtros),
     detalhar: (chave: string) => registro.detalhar(auth.sessaoSigex, chave),
     salvarRascunho: (entrada: unknown) => registro.salvarRascunho(auth.sessaoSigex, entrada),
