@@ -3,13 +3,13 @@
     <!-- Mobile Menu Header -->
     <div class="bg-paper-sidebar text-gray-100 flex justify-between md:hidden shrink-0">
       <router-link to="/" class="block p-4 text-white font-bold">{{ SYSTEM_TITLE }}</router-link>
-      <button @click="sidebarOpen = !sidebarOpen" class="p-4 focus:outline-none focus:bg-paper-active-link">
+      <button type="button" aria-label="Menu principal" aria-controls="menu-principal" :aria-expanded="sidebarOpen" @click="sidebarOpen = !sidebarOpen" class="p-4 focus:outline-none focus:bg-paper-active-link">
         <Bars3Icon class="h-6 w-6" />
       </button>
     </div>
 
     <!-- Sidebar (Expansível / Recolhível) -->
-    <aside 
+    <aside id="menu-principal"
       :class="[
         sidebarOpen ? 'translate-x-0' : '-translate-x-full',
         isCollapsed ? 'md:w-20' : 'md:w-64'
@@ -43,13 +43,14 @@
 
         <!-- Links de Navegação -->
         <!-- Navegação principal do SIGEx-HC -->
-        <nav class="space-y-1.5">
+        <nav aria-label="Navegação do SIGEx-HC" class="space-y-1.5">
           <router-link
             v-for="item in menuItems"
             :key="item.path"
             :to="item.path"
             active-class=""
             exact-active-class=""
+            :aria-label="item.label"
             :title="isCollapsed ? item.label : ''"
             :class="[
               isCollapsed ? 'justify-center px-2' : 'px-3.5',
@@ -74,7 +75,7 @@
 
       <!-- Rodapé de Versão da Sidebar -->
       <div v-if="!isCollapsed" class="px-3 pt-3 pb-2 border-t border-white/10 text-xs text-white/70 mt-auto truncate transition-opacity duration-200">
-        <p class="font-semibold text-white/90 truncate">HC-UFPE · Ambiente de demonstração</p>
+        <p class="font-semibold text-white/90 truncate">HC-UFPE · {{ demonstracao ? 'Demonstração' : 'Acesso institucional' }}</p>
         <p class="text-[11px] text-white/60 truncate">Proposta visual v{{ APP_VERSION }} - 2026</p>
       </div>
       <div v-else class="px-2 pt-3 pb-1 border-t border-white/10 text-[10px] text-center text-white/60 mt-auto">
@@ -94,8 +95,8 @@
           <p class="text-xs text-stone-500 leading-tight">Aplicação interna / Gestão de exames</p>
         </div>
         <div class="flex items-center gap-3">
-          <span class="hidden sm:inline-flex items-center px-3 py-1 rounded-full text-[11px] font-bold tracking-wider text-[#8F252B] bg-[#F7E8DF] border border-[#EBD2C4]">
-            PROTÓTIPO VISUAL
+          <span v-if="demonstracao" class="hidden sm:inline-flex items-center px-3 py-1 rounded-full text-[11px] font-bold tracking-wider text-[#8F252B] bg-[#F7E8DF] border border-[#EBD2C4]">
+            DEMONSTRAÇÃO
           </span>
           <button
             type="button"
@@ -110,7 +111,7 @@
       </header>
       <main class="flex-1">
         <div class="w-full max-w-[1600px] mx-auto px-4 py-4 md:px-6 md:py-6">
-          <router-view />
+          <router-view :key="auth.identidadeDaSessao ?? 'sem-sessao'" />
         </div>
       </main>
     </div>
@@ -118,7 +119,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, watch } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import {
   HomeIcon,
@@ -132,6 +133,8 @@ import {
   HeartIcon,
   ArrowPathIcon,
 } from '@heroicons/vue/24/outline';
+import { permiteRota } from '../router';
+import { useAuthStore } from '../stores/auth';
 import ProfileDropdown from '../components/ProfileDropdown.vue';
 import { APP_VERSION, SYSTEM_TITLE } from '../config/version';
 
@@ -140,7 +143,9 @@ const isCollapsed = ref(false);
 
 const route = useRoute();
 
-const menuItems = [
+const auth = useAuthStore();
+const demonstracao = computed(() => auth.sessaoSigex?.modo === 'demonstracao');
+const menu = [
   {
     label: 'Visão Geral',
     path: '/visao-geral',
@@ -172,11 +177,17 @@ const menuItems = [
     icon: ChartBarIcon,
   },
   {
+    label: 'Coordenação',
+    path: '/coordenacao',
+    icon: UserGroupIcon,
+  },
+  {
     label: 'Administração',
     path: '/administracao',
     icon: Cog6ToothIcon,
   },
 ];
+const menuItems = computed(() => menu.filter(item => permiteRota(auth, item.path)));
 
 const toggleSidebar = () => {
   isCollapsed.value = !isCollapsed.value;

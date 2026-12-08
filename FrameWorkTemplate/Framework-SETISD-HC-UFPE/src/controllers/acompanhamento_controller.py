@@ -99,9 +99,9 @@ async def _montar_detalhe(
 ) -> AcompanhamentoDetalheResponse:
     agendamento_ativo = _obter_agendamento_ativo(registro)
     agendamentos_anteriores = [ag for ag in registro.agendamentos if not ag.ativo]
-    preparo = await provider.buscar_preparo_para_exame(
-        registro.exame_nome, registro.exame_codigo
-    )
+    preparo = None
+    if not provider.escopo_demo:
+        preparo = await provider.buscar_preparo_para_exame(registro.exame_nome, registro.exame_codigo)
     return AcompanhamentoDetalheResponse(
         acompanhamento=AcompanhamentoResumoResponse.model_validate(registro),
         agendamento_ativo=(
@@ -144,6 +144,8 @@ async def listar_preparos(
     provider: AcompanhamentoSqliteProvider,
 ) -> List[PreparoResponse]:
     """Lista os preparos ativos disponíveis no catálogo local."""
+    if provider.escopo_demo:
+        return []
     preparos = await provider.listar_preparos()
     return [PreparoResponse.model_validate(p) for p in preparos]
 
@@ -162,7 +164,7 @@ async def garantir_acompanhamento(
     usuario = _nome_usuario(current_user)
     status_inicial = _status_inicial(payload.situacao_inicial)
     novo = AcompanhamentoExame(
-        item_key=payload.item_key,
+        item_key=provider.chave_armazenada(payload.item_key),
         solicitacao_id=payload.solicitacao_id,
         codigo_externo=payload.codigo_externo,
         paciente=payload.paciente,
@@ -482,6 +484,11 @@ async def registrar_envio_preparo(
         )
 
     preparo = None
+    preparo_catalogo_demo = payload.preparo_catalogo_demo
+    if (preparo_catalogo_demo and not provider.escopo_demo) or (
+        provider.escopo_demo and payload.preparo_id is not None
+    ):
+        raise HTTPException(status_code=400, detail="O preparo informado não pertence ao catálogo da sessão.")
     if payload.preparo_id is not None:
         preparo = await provider.buscar_preparo_por_id(payload.preparo_id)
         if not preparo:
@@ -489,7 +496,7 @@ async def registrar_envio_preparo(
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail="Instrução de preparo informada não encontrada.",
             )
-    else:
+    elif not provider.escopo_demo:
         preparo = await provider.buscar_preparo_para_exame(
             registro.exame_nome, registro.exame_codigo
         )
@@ -502,7 +509,9 @@ async def registrar_envio_preparo(
     }
 
     agendamento.preparo_id = preparo.id if preparo else None
-    agendamento.preparo_versao = preparo.versao if preparo else None
+    agendamento.preparo_versao = preparo_catalogo_demo.versao if preparo_catalogo_demo else (
+        preparo.versao if preparo else None
+    )
     agendamento.preparo_canal = payload.canal
     agendamento.preparo_enviado_em = _utcnow()
     agendamento.preparo_enviado_por = usuario
@@ -511,7 +520,10 @@ async def registrar_envio_preparo(
     registro.updated_at = _utcnow()
 
     canal_txt = ROTULOS_CANAL.get(payload.canal, payload.canal)
-    versao_txt = f" (versão {preparo.versao})" if preparo else " (orientação da unidade)"
+    versao_txt = (
+        f" (versão {agendamento.preparo_versao})"
+        if agendamento.preparo_versao else " (orientação da unidade)"
+    )
     await provider.adicionar_evento(
         EventoAcompanhamento(
             acompanhamento_id=registro.id,
@@ -536,6 +548,7 @@ async def registrar_envio_preparo(
             "preparo_versao": agendamento.preparo_versao,
             "preparo_canal": agendamento.preparo_canal,
             "preparo_enviado_em": agendamento.preparo_enviado_em,
+            "preparo_catalogo_demo": preparo_catalogo_demo.model_dump() if preparo_catalogo_demo else None,
         },
         ip_origem=ip_origem,
     )

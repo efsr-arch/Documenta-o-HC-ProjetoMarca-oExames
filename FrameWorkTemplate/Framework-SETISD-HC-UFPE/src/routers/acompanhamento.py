@@ -3,9 +3,8 @@
 from typing import List
 from fastapi import APIRouter, Depends, Request
 
-from ..auth.auth import auth_handler
 from ..controllers import acompanhamento_controller
-from ..dependencies import get_acompanhamento_provider
+from ..dependencies import get_acompanhamento_provider, get_usuario_acompanhamento
 from ..providers.implementations.acompanhamento_sqlite_provider import (
     AcompanhamentoSqliteProvider,
 )
@@ -26,7 +25,7 @@ from ..schemas.acompanhamento import (
 router = APIRouter(
     prefix="/api/acompanhamento",
     tags=["Acompanhamento"],
-    dependencies=[Depends(auth_handler.decode_token)],
+    dependencies=[Depends(get_usuario_acompanhamento)],
 )
 
 
@@ -54,7 +53,7 @@ async def listar_preparos(
 async def garantir_acompanhamento(
     payload: GarantirAcompanhamentoRequest,
     request: Request,
-    current_user: dict = Depends(auth_handler.decode_token),
+    current_user: dict = Depends(get_usuario_acompanhamento),
     provider: AcompanhamentoSqliteProvider = Depends(get_acompanhamento_provider),
 ):
     """Inicializa ou recupera de forma idempotente o acompanhamento de um exame."""
@@ -80,7 +79,7 @@ async def registrar_contato_paciente(
     acompanhamento_id: int,
     payload: RegistrarContatoRequest,
     request: Request,
-    current_user: dict = Depends(auth_handler.decode_token),
+    current_user: dict = Depends(get_usuario_acompanhamento),
     provider: AcompanhamentoSqliteProvider = Depends(get_acompanhamento_provider),
 ):
     """Registra uma tentativa manual de contato com o paciente."""
@@ -101,7 +100,7 @@ async def confirmar_vaga_paciente(
     acompanhamento_id: int,
     payload: ConfirmarPacienteRequest,
     request: Request,
-    current_user: dict = Depends(auth_handler.decode_token),
+    current_user: dict = Depends(get_usuario_acompanhamento),
     provider: AcompanhamentoSqliteProvider = Depends(get_acompanhamento_provider),
 ):
     """Registra a confirmação do paciente para a vaga e libera o Painel AGHU."""
@@ -122,7 +121,7 @@ async def registrar_marcacao_aghu(
     acompanhamento_id: int,
     payload: RegistrarAghuRequest,
     request: Request,
-    current_user: dict = Depends(auth_handler.decode_token),
+    current_user: dict = Depends(get_usuario_acompanhamento),
     provider: AcompanhamentoSqliteProvider = Depends(get_acompanhamento_provider),
 ):
     """Confirma que o agendamento foi realizado manualmente no AGHU."""
@@ -143,7 +142,7 @@ async def registrar_envio_preparo(
     acompanhamento_id: int,
     payload: RegistrarPreparoRequest,
     request: Request,
-    current_user: dict = Depends(auth_handler.decode_token),
+    current_user: dict = Depends(get_usuario_acompanhamento),
     provider: AcompanhamentoSqliteProvider = Depends(get_acompanhamento_provider),
 ):
     """Registra o envio das instruções de preparo ao paciente."""
@@ -164,7 +163,7 @@ async def registrar_desfecho_exame(
     acompanhamento_id: int,
     payload: RegistrarDesfechoRequest,
     request: Request,
-    current_user: dict = Depends(auth_handler.decode_token),
+    current_user: dict = Depends(get_usuario_acompanhamento),
     provider: AcompanhamentoSqliteProvider = Depends(get_acompanhamento_provider),
 ):
     """Registra comparecimento (REALIZADO) ou ausência (NAO_COMPARECEU)."""
@@ -185,7 +184,7 @@ async def cancelar_exame(
     acompanhamento_id: int,
     payload: CancelarOuReagendarRequest,
     request: Request,
-    current_user: dict = Depends(auth_handler.decode_token),
+    current_user: dict = Depends(get_usuario_acompanhamento),
     provider: AcompanhamentoSqliteProvider = Depends(get_acompanhamento_provider),
 ):
     """Cancela o exame com motivo obrigatório preservando o histórico."""
@@ -206,7 +205,7 @@ async def reagendar_exame(
     acompanhamento_id: int,
     payload: CancelarOuReagendarRequest,
     request: Request,
-    current_user: dict = Depends(auth_handler.decode_token),
+    current_user: dict = Depends(get_usuario_acompanhamento),
     provider: AcompanhamentoSqliteProvider = Depends(get_acompanhamento_provider),
 ):
     """Inicia reagendamento preservando o agendamento anterior no histórico."""

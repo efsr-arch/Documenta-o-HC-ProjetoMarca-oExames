@@ -80,18 +80,34 @@ def _normalizar_chave(texto: str) -> str:
 class AcompanhamentoSqliteProvider(AcompanhamentoProviderInterface):
     """Provedor assíncrono sobre SQLite (banco local da aplicação)."""
 
-    def __init__(self, session: AsyncSession):
+    def __init__(self, session: AsyncSession, escopo_demo: str | None = None):
         self.session = session
+        self.escopo_demo = escopo_demo
+        self.prefixo = f"demo:{escopo_demo}:" if escopo_demo else ""
+
+    def chave_armazenada(self, item_key: str) -> str:
+        """Aplica o escopo privado da sessão sintética à chave operacional."""
+        return self.prefixo + item_key
+
+    def _filtro_escopo(self):
+        """Limita consultas ao espaço sintético ou aos registros institucionais."""
+        if self.prefixo:
+            return AcompanhamentoExame.item_key.startswith(self.prefixo, autoescape=True)
+        return ~AcompanhamentoExame.item_key.startswith("demo:")
 
     async def listar_acompanhamentos(self) -> List[AcompanhamentoExame]:
-        stmt = select(AcompanhamentoExame).order_by(desc(AcompanhamentoExame.updated_at))
+        stmt = (
+            select(AcompanhamentoExame)
+            .where(self._filtro_escopo())
+            .order_by(desc(AcompanhamentoExame.updated_at))
+        )
         result = await self.session.execute(stmt)
         return list(result.scalars().all())
 
     async def buscar_por_id(self, acompanhamento_id: int) -> Optional[AcompanhamentoExame]:
         stmt = (
             select(AcompanhamentoExame)
-            .where(AcompanhamentoExame.id == acompanhamento_id)
+            .where(AcompanhamentoExame.id == acompanhamento_id, self._filtro_escopo())
             .options(
                 selectinload(AcompanhamentoExame.agendamentos),
                 selectinload(AcompanhamentoExame.contatos),
@@ -105,7 +121,7 @@ class AcompanhamentoSqliteProvider(AcompanhamentoProviderInterface):
     async def buscar_por_item_key(self, item_key: str) -> Optional[AcompanhamentoExame]:
         stmt = (
             select(AcompanhamentoExame)
-            .where(AcompanhamentoExame.item_key == item_key)
+            .where(AcompanhamentoExame.item_key == self.chave_armazenada(item_key), self._filtro_escopo())
             .options(
                 selectinload(AcompanhamentoExame.agendamentos),
                 selectinload(AcompanhamentoExame.contatos),

@@ -4,6 +4,7 @@ import sqlite3
 import pytest
 from fastapi.testclient import TestClient
 
+from src.config import settings
 from src.main import app
 
 
@@ -48,6 +49,37 @@ def test_rotas_acompanhamento_exigem_autenticacao(isolated_client):
     assert client.get("/api/acompanhamento").status_code == 401
     assert client.get("/api/acompanhamento/preparos").status_code == 401
     assert client.post("/api/acompanhamento/garantir", json=_payload_base()).status_code == 401
+
+
+def test_acompanhamento_demo_mantem_escopos_independentes(isolated_client, monkeypatch):
+    """Verifica que o catálogo e os acompanhamentos demo respeitam o escopo do dev.sh."""
+    client, _ = isolated_client
+    headers_a = {
+        "X-Sigex-Demo-Proxy": "proxy-sintetico-teste",
+        "X-Sigex-Demo-Escopo": "a" * 32,
+        "X-Sigex-Demo-Identidade": "demo-marcadora",
+    }
+    headers_b = {
+        **headers_a,
+        "X-Sigex-Demo-Escopo": "b" * 32,
+        "X-Sigex-Demo-Identidade": "demo-marcadora-c",
+    }
+    assert client.get("/api/acompanhamento", headers=headers_a).status_code == 401
+    monkeypatch.setattr(settings, "SIGEX_DEMO_PROXY_TOKEN", headers_a["X-Sigex-Demo-Proxy"])
+
+    resposta_a = client.post("/api/acompanhamento/garantir", json=_payload_base(), headers=headers_a)
+    assert resposta_a.status_code == 200
+    detalhe_a = resposta_a.json()
+    assert detalhe_a["preparo_sugerido"] is None
+    assert client.get("/api/acompanhamento/preparos", headers=headers_a).json() == []
+    assert client.get("/api/acompanhamento", headers=headers_b).json() == []
+
+    detalhe_url = f"/api/acompanhamento/{detalhe_a['acompanhamento']['id']}"
+    assert client.get(detalhe_url, headers=headers_b).status_code == 404
+    assert client.get(detalhe_url, headers=headers_a).status_code == 200
+    resposta_b = client.post("/api/acompanhamento/garantir", json=_payload_base(), headers=headers_b)
+    assert resposta_b.status_code == 200
+    assert resposta_b.json()["acompanhamento"]["id"] != detalhe_a["acompanhamento"]["id"]
 
 
 def test_fluxo_completo_confirmacao_aghu_preparo_desfecho_e_auditoria(isolated_client):

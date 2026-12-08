@@ -69,6 +69,7 @@
               <th scope="col">Solicitação</th>
               <th scope="col">Situação</th>
               <th scope="col">Responsável</th>
+              <th scope="col" aria-sort="descending">Prioridade</th>
               <th scope="col">Ações</th>
             </tr>
           </thead>
@@ -88,6 +89,14 @@
               </td>
               <td>{{ item.responsavel }}</td>
               <td>
+                <IndicadorPrioridade
+                  :valor="filas.resultadoPrioridade(item.id)?.pontuacao ?? null"
+                  :texto-ausente="filas.resultadoPrioridade(item.id)?.incompleta ? undefined : 'Indisponível'"
+                />
+                <span v-if="filas.resultadoPrioridade(item.id)?.incompleta && filas.resultadoPrioridade(item.id)?.pontuacao != null"
+                  class="text-xs text-stone-700">Há itens a conferir</span>
+              </td>
+              <td>
                 <RouterLink
                   :to="{ name: 'Detalhes da Solicitação', params: { id: item.id }, query: route.query }"
                   class="acao"
@@ -98,7 +107,7 @@
               </td>
             </tr>
             <tr v-if="!filtradas.length">
-              <td colspan="7" class="vazio">
+              <td colspan="8" class="vazio">
                 <strong>Nenhuma solicitação encontrada</strong>
                 <p>Ajuste a busca ou limpe os filtros para visualizar a fila.</p>
               </td>
@@ -133,11 +142,12 @@ import {
 } from '@heroicons/vue/24/outline';
 import Card from '../components/Card.vue';
 import FiltroIntervaloDatas from '../components/FiltroIntervaloDatas.vue';
+import IndicadorPrioridade from '../components/IndicadorPrioridade.vue';
 import PaginacaoTabela from '../components/PaginacaoTabela.vue';
 import { filtrarSolicitacoes } from '../data/filaMarcacao';
 import { limitarPagina } from '../data/paginacao';
 import { acompanhamentoService } from '../services/acompanhamentoService';
-import { useFilasStore } from '../stores/filas';
+import { useFilasAutorizadas } from '../stores/filasAutorizadas';
 import {
   classeSituacao,
   rotuloStatus,
@@ -146,7 +156,7 @@ import {
 } from '../types/acompanhamento';
 import { nomesExames, type SolicitacaoFila } from '../types/solicitacao';
 
-const filas = useFilasStore();
+const filas = useFilasAutorizadas();
 const route = useRoute();
 const router = useRouter();
 
@@ -180,7 +190,6 @@ const solicitacoesComStatus = computed<SolicitacaoFila[]>(() =>
     return {
       ...item,
       situacao: rotuloStatus(salvo.status),
-      responsavel: salvo.responsavel || item.responsavel,
     };
   }),
 );

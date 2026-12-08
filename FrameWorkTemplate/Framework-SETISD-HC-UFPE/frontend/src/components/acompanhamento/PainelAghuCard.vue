@@ -140,15 +140,13 @@
     >
       <div v-if="preparoSugerido" class="caixa-preparo">
         <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
-          <h3>{{ preparoSugerido.titulo }}</h3>
+          <h3>{{ preparoSugerido.nomeExame }}</h3>
           <div class="flex flex-wrap gap-1.5">
-            <span class="selo selo-neutro">Versão {{ preparoSugerido.versao }}</span>
-            <span v-if="preparoSugerido.demonstrativo" class="selo selo-aviso">
-              Conteúdo demonstrativo · a validar pelo HC-UFPE
-            </span>
+            <span class="selo selo-neutro">Versão {{ preparoSugerido.numero }}</span>
           </div>
         </div>
-        <pre class="texto-preparo">{{ preparoSugerido.instrucoes }}</pre>
+        <pre class="texto-preparo">{{ textoPreparo }}</pre>
+        <p class="text-xs">Fonte · {{ preparoSugerido.fonte }}</p>
       </div>
 
       <div v-else class="aviso-sem-preparo">
@@ -216,6 +214,8 @@
 import { computed, ref } from 'vue';
 import { CheckIcon, ClipboardDocumentIcon } from '@heroicons/vue/24/outline';
 import Card from '../Card.vue';
+import type { PreparoExame } from '../../data/catalogoPreparos';
+import { formatarPreparo } from '../../services/preparoExames';
 import {
   copiarTextoLocal,
   montarCamposAghu,
@@ -229,7 +229,6 @@ import {
   type AcompanhamentoResumo,
   type AgendamentoExame,
   type CanalContato,
-  type PreparoExame,
   type RegistrarAghuPayload,
   type RegistrarPreparoPayload,
 } from '../../types/acompanhamento';
@@ -261,6 +260,7 @@ const canalPreparo = ref<CanalContato>('WHATSAPP_INSTITUCIONAL');
 const obsPreparo = ref('');
 
 const camposAghu = computed(() => montarCamposAghu(props.acompanhamento, props.agendamento));
+const textoPreparo = computed(() => props.preparoSugerido ? formatarPreparo(props.preparoSugerido) : null);
 
 let temporizadorCopia: ReturnType<typeof setTimeout> | undefined;
 
@@ -298,7 +298,7 @@ async function copiarTextoPreparo(incluirContexto: boolean): Promise<void> {
     const texto = montarMensagemPreparo(
       props.acompanhamento,
       props.agendamento,
-      props.preparoSugerido,
+      textoPreparo.value,
       incluirContexto,
     );
     const ok = await copiarTextoLocal(texto);
@@ -333,7 +333,9 @@ function submeterRegistroAghu(): void {
 
 function submeterEnvioPreparo(): void {
   emit('registrar-preparo', {
-    preparo_id: props.preparoSugerido?.id ?? null,
+    preparo_catalogo_demo: props.preparoSugerido?.numero && textoPreparo.value
+      ? { versao: props.preparoSugerido.numero, texto: textoPreparo.value, fonte: props.preparoSugerido.fonte }
+      : undefined,
     canal: canalPreparo.value,
     observacao: obsPreparo.value.trim() || null,
     versao: props.acompanhamento.versao,

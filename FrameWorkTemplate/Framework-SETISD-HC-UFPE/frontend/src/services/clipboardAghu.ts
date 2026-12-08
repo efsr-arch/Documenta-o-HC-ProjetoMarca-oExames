@@ -102,10 +102,10 @@ export function montarResumoAghu(campos: readonly CampoAghu[]): string {
 export function montarMensagemPreparo(
   acompanhamento: Pick<AcompanhamentoResumo, 'paciente' | 'exame_nome'>,
   agendamento: Pick<AgendamentoExame, 'data_agendada' | 'hora_agendada' | 'local_execucao'>,
-  preparo: Pick<PreparoExame, 'titulo' | 'instrucoes' | 'versao'> | null,
+  preparo: Pick<PreparoExame, 'titulo' | 'instrucoes' | 'versao'> | string | null,
   incluirContextoAgendamento: boolean,
 ): string {
-  const corpoPreparo = preparo
+  const corpoPreparo = typeof preparo === 'string' ? preparo : preparo
     ? `${preparo.titulo} (v${preparo.versao})\n${preparo.instrucoes}`
     : 'Orientações de preparo ainda não cadastradas no catálogo local. Seguir a orientação da unidade executante.';
 

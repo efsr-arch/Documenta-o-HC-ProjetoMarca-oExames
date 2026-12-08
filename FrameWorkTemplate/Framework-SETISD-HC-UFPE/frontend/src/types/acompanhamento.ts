@@ -152,6 +152,7 @@ export interface RegistrarAghuPayload {
 
 export interface RegistrarPreparoPayload {
   preparo_id?: number | null;
+  preparo_catalogo_demo?: { versao: number; texto: string; fonte: string };
   canal: CanalContato;
   observacao?: string | null;
   versao?: number;

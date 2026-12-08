@@ -39,11 +39,42 @@
           class="chip-exame"
           :class="{ ativo: item.itemKey === itemKeySelecionado }"
           :aria-selected="item.itemKey === itemKeySelecionado"
+          :disabled="salvando"
           @click="selecionarExame(item)"
         >
           <span>{{ item.exameCodigo ? item.exameCodigo + ' · ' : '' }}{{ item.exameNome }}</span>
         </button>
       </div>
+    </Card>
+
+    <Card v-if="prioridadeSelecionada" class="painel" aria-labelledby="titulo-prioridade-protocolo">
+      <h2 id="titulo-prioridade-protocolo">Prioridade operacional</h2>
+      <ul class="mt-3 space-y-2">
+        <li v-for="item in prioridadeSelecionada.itens" :key="item.id" class="rounded-lg border border-stone-200 p-2 text-sm">
+          <p class="font-semibold">{{ item.nome }}</p>
+          <IndicadorPrioridade
+            :valor="item.resultado?.pontuacao ?? null"
+            :texto-ausente="item.resultado ? undefined : 'Indisponível para recálculo'"
+          />
+          <p v-if="item.resultado?.faltantes.length" class="mt-1">
+            Critérios a conferir · {{ item.resultado.faltantes.map(criterio => rotulosPrioridade[criterio]).join(', ') }}
+          </p>
+          <p v-if="item.resultado" class="text-xs text-stone-600">
+            Versão {{ item.resultado.versao }}<span v-if="item.congelada"> · Resultado congelado</span>
+          </p>
+        </li>
+      </ul>
+    </Card>
+
+    <Card v-if="preparos.length" class="painel space-y-2" aria-labelledby="titulo-preparo">
+      <h2 id="titulo-preparo">Preparo do exame</h2>
+      <PreparoExame
+        v-for="item in preparos"
+        :key="JSON.stringify([solicitacaoId, item.id, item.preparo?.numero])"
+        :nome="item.nome"
+        :codigo="item.codigo"
+        :preparo="item.preparo"
+      />
     </Card>
 
     <!-- Alerta de erro -->
@@ -120,11 +151,30 @@
           </div>
           <div>
             <dt>Data da solicitação</dt>
-            <dd>{{ formatarDataBr(detalhe.acompanhamento.data_solicitacao) }}</dd>
+            <dd>
+              {{ formatarDataBr(detalhe.acompanhamento.data_solicitacao) }}
+              <template v-if="solicitacaoFila?.dataOriginal">{{ solicitacaoFila.dataOriginal.slice(10) }}</template>
+            </dd>
           </div>
+          <template v-if="solicitacaoFila">
+            <div>
+              <dt>Origem</dt>
+              <dd>{{ solicitacaoFila.origem === 'AGHU' ? 'AGHU · Importação CSV' : 'Demonstrativa' }}</dd>
+            </div>
+            <template v-if="solicitacaoFila.origem === 'AGHU'">
+              <div>
+                <dt>Profissional solicitante</dt>
+                <dd>{{ solicitacaoFila.solicitante?.nome || 'Não informado' }}</dd>
+              </div>
+              <div>
+                <dt>Código do profissional</dt>
+                <dd>{{ solicitacaoFila.solicitante?.codigo || 'Não informado' }}</dd>
+              </div>
+            </template>
+          </template>
           <div>
             <dt>Marcadora responsável</dt>
-            <dd>{{ detalhe.acompanhamento.responsavel }}</dd>
+            <dd>{{ solicitacaoFila?.responsavel ?? detalhe.acompanhamento.responsavel }}</dd>
           </div>
           <div>
             <dt>Última atualização</dt>
@@ -160,7 +210,7 @@
         ref="painelAghuRef"
         :acompanhamento="detalhe.acompanhamento"
         :agendamento="detalhe.agendamento_ativo"
-        :preparo-sugerido="detalhe.preparo_sugerido"
+        :preparo-sugerido="preparoSelecionado"
         :acoes="acoes"
         :carregando="salvando"
         @registrar-aghu="aoRegistrarAghu"
@@ -192,11 +242,17 @@ import { computed, nextTick, ref, watch } from 'vue';
 import { RouterLink, useRoute } from 'vue-router';
 import { useToast } from 'vue-toastification';
 import Card from '../components/Card.vue';
+import IndicadorPrioridade from '../components/IndicadorPrioridade.vue';
+import PreparoExame from '../components/PreparoExame.vue';
+import { rotulosPrioridade } from '../domain/prioridade';
 import ConfirmacaoPacienteCard from '../components/acompanhamento/ConfirmacaoPacienteCard.vue';
 import PainelAghuCard from '../components/acompanhamento/PainelAghuCard.vue';
 import AcompanhamentoDesfechoCard from '../components/acompanhamento/AcompanhamentoDesfechoCard.vue';
 import { acompanhamentoService } from '../services/acompanhamentoService';
-import { useFilasStore } from '../stores/filas';
+import { examesParaPreparo } from '../services/preparoExames';
+import { useAuthStore } from '../stores/auth';
+import { useCatalogoConfiguravel } from '../stores/catalogoConfiguravel';
+import { useFilasAutorizadas } from '../stores/filasAutorizadas';
 import {
   chaveItemExame,
   classeSituacao,
@@ -205,6 +261,7 @@ import {
   obterAcoesPermitidas,
   rotuloStatus,
   type AcompanhamentoDetalhe,
+  type AcompanhamentoResumo,
   type CancelarOuReagendarPayload,
   type ConfirmarPacientePayload,
   type GarantirAcompanhamentoPayload,
@@ -216,15 +273,19 @@ import {
 
 interface ItemExameOpcao {
   itemKey: string;
+  exameId: string;
   exameCodigo: string | null;
   exameNome: string;
 }
 
 const route = useRoute();
-const filas = useFilasStore();
+const auth = useAuthStore();
+const filas = useFilasAutorizadas();
+const catalogo = useCatalogoConfiguravel();
 const toast = useToast();
 
 const detalhe = ref<AcompanhamentoDetalhe | null>(null);
+const itensPersistidos = ref<AcompanhamentoResumo[]>([]);
 const carregandoInicial = ref(false);
 const salvando = ref(false);
 const erro = ref('');
@@ -238,13 +299,27 @@ const solicitacaoId = computed(() => String(route.params.id || ''));
 const solicitacaoFila = computed(() =>
   filas.marcacao.find((item) => item.id === solicitacaoId.value),
 );
+const prioridadeSelecionada = computed(() => solicitacaoFila.value && filas.resultadoPrioridade(solicitacaoId.value));
+const preparos = computed(() => solicitacaoFila.value && auth.pode('preparo.copiar')
+  ? examesParaPreparo(solicitacaoFila.value, catalogo.resolver)
+  : []);
+const preparoSelecionado = computed(() => {
+  const exameId = itensExame.value.find(item => item.itemKey === itemKeySelecionado.value)?.exameId;
+  return preparos.value.find(item => item.id === exameId)?.preparo ?? null;
+});
 
 const itensExame = computed<ItemExameOpcao[]>(() => {
   const sol = solicitacaoFila.value;
-  if (!sol) return [];
+  if (!sol) return itensPersistidos.value.map(item => ({
+    itemKey: item.item_key,
+    exameId: item.item_key,
+    exameCodigo: item.exame_codigo ?? null,
+    exameNome: item.exame_nome,
+  }));
   if (sol.exames?.length) {
     return sol.exames.map((exame) => ({
       itemKey: chaveItemExame(sol.id, exame.id || exame.codigo, exame.nome || exame.codigo),
+      exameId: exame.id,
       exameCodigo: exame.codigo || null,
       exameNome: exame.nome || exame.codigo,
     }));
@@ -252,6 +327,7 @@ const itensExame = computed<ItemExameOpcao[]>(() => {
   return [
     {
       itemKey: chaveItemExame(sol.id, null, sol.exame),
+      exameId: sol.id,
       exameCodigo: null,
       exameNome: sol.exame,
     },
@@ -335,32 +411,43 @@ function montarPayloadGarantia(opcao: ItemExameOpcao): GarantirAcompanhamentoPay
   };
 }
 
+let requisicaoAtual = 0;
+
 async function carregarItemAtual(): Promise<void> {
+  const requisicao = ++requisicaoAtual;
   erro.value = '';
+  detalhe.value = null;
+  if (!auth.pode('solicitacao.ler')) return;
   carregandoInicial.value = true;
   try {
-    if (itensExame.value.length) {
+    if (solicitacaoFila.value && itensExame.value.length) {
       const alvo =
         itensExame.value.find((item) => item.itemKey === itemKeySelecionado.value) ??
         itensExame.value[0];
       itemKeySelecionado.value = alvo.itemKey;
-      detalhe.value = await acompanhamentoService.garantir(montarPayloadGarantia(alvo));
+      const salvo = await acompanhamentoService.garantir(montarPayloadGarantia(alvo));
+      if (requisicao === requisicaoAtual) detalhe.value = salvo;
       return;
     }
 
     // Fallback: permite recarregar um acompanhamento persistido mesmo após reload da página
-    const salvos = await acompanhamentoService.listar();
-    const encontrado = salvos.find((item) => item.solicitacao_id === solicitacaoId.value);
+    const salvos = itensPersistidos.value.length ? itensPersistidos.value : await acompanhamentoService.listar();
+    if (requisicao !== requisicaoAtual) return;
+    itensPersistidos.value = salvos.filter(item => item.solicitacao_id === solicitacaoId.value);
+    const encontrado = itensPersistidos.value.find(item => item.item_key === itemKeySelecionado.value)
+      ?? itensPersistidos.value[0];
     if (encontrado) {
+      const salvo = await acompanhamentoService.obter(encontrado.id);
+      if (requisicao !== requisicaoAtual) return;
       itemKeySelecionado.value = encontrado.item_key;
-      detalhe.value = await acompanhamentoService.obter(encontrado.id);
-    } else {
-      detalhe.value = null;
+      detalhe.value = salvo;
     }
   } catch (err) {
-    erro.value = extrairMensagemErro(err, 'Não foi possível carregar o acompanhamento do exame.');
+    if (requisicao === requisicaoAtual) {
+      erro.value = extrairMensagemErro(err, 'Não foi possível carregar o acompanhamento do exame.');
+    }
   } finally {
-    carregandoInicial.value = false;
+    if (requisicao === requisicaoAtual) carregandoInicial.value = false;
   }
 }
 
@@ -372,14 +459,16 @@ async function selecionarExame(opcao: ItemExameOpcao): Promise<void> {
 
 async function recarregarAtual(): Promise<void> {
   if (!detalhe.value) return;
+  const requisicao = requisicaoAtual;
   erro.value = '';
   salvando.value = true;
   try {
-    detalhe.value = await acompanhamentoService.obter(detalhe.value.acompanhamento.id);
+    const salvo = await acompanhamentoService.obter(detalhe.value.acompanhamento.id);
+    if (requisicao === requisicaoAtual) detalhe.value = salvo;
   } catch (err) {
-    erro.value = extrairMensagemErro(err, 'Não foi possível atualizar os dados.');
+    if (requisicao === requisicaoAtual) erro.value = extrairMensagemErro(err, 'Não foi possível atualizar os dados.');
   } finally {
-    salvando.value = false;
+    if (requisicao === requisicaoAtual) salvando.value = false;
   }
 }
 
@@ -388,21 +477,25 @@ async function executarMutacao(
   mensagemSucesso: string,
   focarAghu = false,
 ): Promise<void> {
+  const requisicao = requisicaoAtual;
   erro.value = '';
   salvando.value = true;
   try {
-    detalhe.value = await acao();
+    const salvo = await acao();
+    if (requisicao !== requisicaoAtual) return;
+    detalhe.value = salvo;
     toast.success(mensagemSucesso);
     if (focarAghu) {
       await nextTick();
       painelAghuRef.value?.focarPainel();
     }
   } catch (err) {
+    if (requisicao !== requisicaoAtual) return;
     const msg = extrairMensagemErro(err, 'Falha ao salvar operação.');
     erro.value = msg;
     toast.error(msg);
   } finally {
-    salvando.value = false;
+    if (requisicao === requisicaoAtual) salvando.value = false;
   }
 }
 
@@ -468,9 +561,12 @@ async function aoReagendar(payload: CancelarOuReagendarPayload): Promise<void> {
 }
 
 watch(
-  solicitacaoId,
+  [solicitacaoId, () => auth.sessaoSigex],
   () => {
+    salvando.value = false;
+    carregandoInicial.value = false;
     itemKeySelecionado.value = '';
+    itensPersistidos.value = [];
     void carregarItemAtual();
   },
   { immediate: true },

@@ -1,4 +1,4 @@
-import { AVISO_PREPARO_DEMONSTRATIVO, catalogoPreparos, type PreparoExame } from '../data/catalogoPreparos';
+import { AVISO_PREPARO_DEMONSTRATIVO, DECLARACAO_SEM_PREPARO, type PreparoExame } from '../data/catalogoPreparos';
 import type { SolicitacaoFila } from '../types/solicitacao';
 
 interface ExameParaPreparo {
@@ -8,26 +8,36 @@ interface ExameParaPreparo {
   preparo?: PreparoExame;
 }
 
+export type ResolverPreparo = (sistema: PreparoExame['sistema'], codigo: string, contexto?: string) => PreparoExame | undefined;
+
 export function examesParaPreparo(
-  solicitacao: Pick<SolicitacaoFila, 'id' | 'exame' | 'exames' | 'codigoPreparoLocal'>,
+  solicitacao: Pick<SolicitacaoFila, 'id' | 'exame' | 'exames' | 'codigoPreparoLocal' | 'contextoPreparo'>,
+  resolver: ResolverPreparo,
 ): ExameParaPreparo[] {
   if (solicitacao.exames?.length) {
-    return solicitacao.exames.map(exame => ({
-      id: exame.id,
-      codigo: exame.codigo,
-      nome: exame.nome || 'Descrição não informada',
-      preparo: catalogoPreparos.find(preparo => preparo.sistema === 'AGHU' && preparo.codigo === exame.codigo),
-    }));
+    return solicitacao.exames.map(exame => {
+      const contextoSolicitacao = solicitacao.contextoPreparo;
+      const contextoItem = exame.contextoPreparo;
+      const conflito = contextoSolicitacao !== undefined && contextoItem !== undefined && contextoSolicitacao !== contextoItem;
+      return {
+        id: exame.id,
+        codigo: exame.codigo,
+        nome: exame.nome || 'Descrição não informada',
+        preparo: conflito ? undefined : resolver('AGHU', exame.codigo, contextoItem ?? contextoSolicitacao),
+      };
+    });
   }
   return [{
     id: solicitacao.id,
     nome: solicitacao.exame,
-    preparo: catalogoPreparos.find(preparo => preparo.sistema === 'local' && preparo.codigo === solicitacao.codigoPreparoLocal),
+    preparo: solicitacao.codigoPreparoLocal ? resolver('local', solicitacao.codigoPreparoLocal, solicitacao.contextoPreparo) : undefined,
   }];
 }
 
 export function formatarPreparo(preparo: PreparoExame): string {
-  const blocos = ['Preparo do exame — ' + preparo.nomeExame, preparo.instrucoes];
+  const blocos = ['Preparo do exame — ' + preparo.nomeExame];
+  if (preparo.tipo === 'sem_preparo_explicito') blocos.push(DECLARACAO_SEM_PREPARO);
+  blocos.push(preparo.instrucoes);
   if (preparo.validacao === 'demonstrativo') blocos.unshift(AVISO_PREPARO_DEMONSTRATIVO);
   if (preparo.recomendacoes) blocos.push('Recomendações\n' + preparo.recomendacoes);
   return blocos.join('\n\n');

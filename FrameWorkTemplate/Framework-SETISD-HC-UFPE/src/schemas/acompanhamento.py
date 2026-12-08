@@ -125,10 +125,19 @@ class RegistrarAghuRequest(BaseModel):
     versao: Optional[int] = Field(default=None, ge=1)
 
 
+class PreparoCatalogoDemoRequest(BaseModel):
+    """Versão sintética apresentada à operadora no registro de envio."""
+
+    versao: int = Field(ge=1)
+    texto: str = Field(min_length=1, max_length=19000)
+    fonte: str = Field(min_length=1, max_length=240)
+
+
 class RegistrarPreparoRequest(BaseModel):
     """Registro explícito do envio das orientações de preparo ao paciente."""
 
     preparo_id: Optional[int] = None
+    preparo_catalogo_demo: Optional[PreparoCatalogoDemoRequest] = None
     canal: CanalContato = "WHATSAPP_INSTITUCIONAL"
     observacao: Optional[str] = Field(default=None, max_length=500)
     versao: Optional[int] = Field(default=None, ge=1)

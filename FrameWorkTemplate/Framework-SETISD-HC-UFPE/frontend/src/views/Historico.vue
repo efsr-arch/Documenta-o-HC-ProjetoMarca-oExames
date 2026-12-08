@@ -11,6 +11,7 @@
       <div class="flex items-center gap-3">
         <button
           type="button"
+          :disabled="!filtrados.length"
           @click="exportarHistorico"
           class="btn-exportar"
           title="Exportar registros filtrados para arquivo CSV"
@@ -105,7 +106,7 @@
           <span class="sr-only">Tipo de ação</span>
           <select v-model="filtros.tipoAcao" aria-label="Filtrar por tipo de ação">
             <option value="">Tipo de ação</option>
-            <option v-for="tipo in tiposAcaoDisponiveis" :key="tipo" :value="tipo">
+            <option v-for="tipo in temDadosIniciais ? tiposAcaoDisponiveis : []" :key="tipo" :value="tipo">
               {{ tipo }}
             </option>
           </select>
@@ -116,7 +117,7 @@
           <span class="sr-only">Responsável</span>
           <select v-model="filtros.responsavel" aria-label="Filtrar por responsável">
             <option value="">Responsável</option>
-            <option v-for="resp in responsaveisDisponiveis" :key="resp" :value="resp">
+            <option v-for="resp in temDadosIniciais ? responsaveisDisponiveis : []" :key="resp" :value="resp">
               {{ resp }}
             </option>
           </select>
@@ -303,6 +304,8 @@
 </template>
 
 <script setup lang="ts">
+import { dadosIniciaisDemo } from '../data/acessoSigexDemo';
+import { useAuthStore } from '../stores/auth';
 import { limitarPagina } from '../data/paginacao';
 import PaginacaoTabela from '../components/PaginacaoTabela.vue';
 import FiltroIntervaloDatas from '../components/FiltroIntervaloDatas.vue';
@@ -356,12 +359,12 @@ const temFiltrosAtivos = computed(() => {
   return Boolean(filtros.busca || filtros.tipoAcao || filtros.responsavel || filtros.periodo || filtros.dataInicial || filtros.dataFinal);
 });
 
-const filtrados = computed(() => {
-  return filtrarHistorico(eventosHistoricoDemonstrativos, filtros);
-});
+const auth = useAuthStore();
+const temDadosIniciais = computed(() => auth.pode('historico.operacional', dadosIniciaisDemo));
+const filtrados = computed(() => temDadosIniciais.value ? filtrarHistorico(eventosHistoricoDemonstrativos, filtros) : []);
 
 const kpis = computed(() => {
-  if (!filtros.dataInicial && !filtros.dataFinal) return kpisDemonstrativos;
+  if (temDadosIniciais.value && !filtros.dataInicial && !filtros.dataFinal) return kpisDemonstrativos;
   const eventos = filtrados.value;
   return {
     eventosRegistrados: eventos.length,
@@ -400,6 +403,7 @@ function limparFiltros(): void {
 }
 
 function abrirDetalhes(item: EventoHistorico): void {
+  if (!filtrados.value.includes(item)) return;
   registroSelecionado.value = item;
   modalAberto.value = true;
 }
@@ -426,6 +430,7 @@ function formatarJson(dados?: Record<string, any>): string {
 }
 
 function exportarHistorico(): void {
+  if (!auth.pode('historico.operacional') || !filtrados.value.length) return;
   const colunas = ['Data e Hora', 'Protocolo', 'Alteração Realizada', 'Responsável', 'Paciente'];
   const linhas = filtrados.value.map((item) => [
     `"${item.dataHora}"`,
