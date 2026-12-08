@@ -37,14 +37,6 @@ export const useAcessoSigexDemo = defineStore('acessoSigexDemo', () => {
     ? identidadesDemo.filter(item => !vinculos.value.some(vinculo => vinculo.identidadeId === item.id))
     : []);
 
-  /** Estabelece uma sessão em memória a partir de um vínculo sintético conhecido. */
-  function entrar(id: string): void {
-    if (!modoDemoHabilitado) throw new Error('A demonstração está desabilitada.');
-    const vinculo = vinculos.value.find(item => item.identidadeId === id);
-    if (!vinculo?.ativo) throw new Error('A identidade selecionada não possui vínculo demonstrativo ativo.');
-    identidadeId.value = id;
-  }
-
   /** Encerra a sessão local, mantendo apenas o diretório sintético em memória. */
   function sair(): void {
     identidadeId.value = null;
@@ -70,8 +62,18 @@ export const useAcessoSigexDemo = defineStore('acessoSigexDemo', () => {
 
   return {
     identidade, sessao, equipeTecnica, identidadesDisponiveis,
-    opcoesLogin: modoDemoHabilitado ? identidadesDemo : [],
-    entrar, sair, provisionarCoordenadora,
+    sair, provisionarCoordenadora,
+    async autenticar(usuario: string, senha: string, sinal?: AbortSignal): Promise<void> {
+      if (!modoDemoHabilitado) throw new Error('Não foi possível autenticar com os dados informados.');
+      const { autenticarDemo } = await import('../domain/autenticacaoDemo');
+      if (sinal?.aborted) throw new Error('Não foi possível autenticar com os dados informados.');
+      const autenticada = autenticarDemo(usuario, senha, modoDemoHabilitado);
+      const vinculo = autenticada && vinculos.value.find(item => item.identidadeId === autenticada.identidadeId);
+      if (!autenticada || !vinculo?.ativo) {
+        throw new Error('Não foi possível autenticar com os dados informados.');
+      }
+      identidadeId.value = autenticada.identidadeId;
+    },
     modoDemoHabilitado,
     possuiVinculo: (id: string) => vinculos.value.some(vinculo => vinculo.identidadeId === id),
   };

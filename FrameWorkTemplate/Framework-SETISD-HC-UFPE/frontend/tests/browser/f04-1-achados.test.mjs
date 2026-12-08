@@ -3,7 +3,7 @@ import { after, before, test } from 'node:test';
 import { setTimeout as aguardar } from 'node:timers/promises';
 
 const { SIGEX_BASE_URL: base, SIGEX_F03_URL: f03, SIGEX_DEMO_URL: demo, SIGEX_AMBIENTE_ISOLADO_URL: isolado = base } = process.env;
-assert.ok(base && f03 && isolado, 'Informe os endereços da variante institucional e do par de homologação.');
+assert.ok(base && f03 && demo && isolado, 'Informe SIGEX_BASE_URL, SIGEX_F03_URL e SIGEX_DEMO_URL.');
 const { chromium } = await import(process.env.SIGEX_PLAYWRIGHT_MODULE || 'playwright');
 let browser;
 before(async () => {
@@ -149,4 +149,29 @@ test('R2: token salvo expirado usa a sessão lembrada dentro do mesmo prazo', ()
   await page.goto(base + '/configuracoes');
   await page.getByRole('button', { name: 'Incluir Usuário', exact: true }).waitFor({ timeout: 3000 });
   assert.equal(renovacoes, 1);
+}));
+
+test('a sessão demonstrativa ignora token institucional e não consulta endpoints de autenticação', () => emContexto(async page => {
+  const consultas = [];
+  await page.addInitScript(() => localStorage.setItem('accessToken', 'token-institucional-sintetico'));
+  await page.route('**/api/**', async route => {
+    const caminho = new URL(route.request().url()).pathname;
+    if (['/api/login', '/api/logout', '/api/token/refresh', '/api/users/me'].includes(caminho)) {
+      consultas.push(caminho);
+    }
+    await route.fulfill({ status: 401, json: {} });
+  });
+  await page.goto(demo + '/login');
+  await page.locator('#username').fill('marcadora01');
+  await page.locator('#password').fill('marcadora123');
+  await page.getByRole('button', { name: 'Entrar', exact: true }).click();
+  await page.waitForURL('**/visao-geral');
+  await page.evaluate(async () => {
+    const { $pinia, $router } = document.getElementById('app').__vue_app__.config.globalProperties;
+    const auth = $pinia._s.get('auth');
+    await auth.logout($router);
+    await auth.logout($router);
+  });
+  await page.waitForURL(url => url.pathname === '/login');
+  assert.deepEqual(consultas, []);
 }));

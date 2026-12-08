@@ -32,23 +32,47 @@ async function loginInstitucionalMock(page) {
   const autenticacao = page.waitForResponse(response =>
     new URL(response.url()).pathname === '/api/login' && response.request().method() === 'POST',
   );
-  await page.locator('form button[type=submit]').click();
+  await page.getByRole('button', { name: 'Entrar', exact: true }).click();
   assert.equal((await autenticacao).status(), 200, 'O login do framework deve continuar funcionando');
   await page.waitForURL(url => url.pathname !== '/login');
 }
 
+const credenciaisDemo = {
+  'demo-marcadora': ['marcadora01', 'marcadora123'],
+  'demo-coordenadora': ['coordenadora', 'coord123'],
+  'demo-setisd': ['admin', 'admin'],
+  'demo-marcadora-b': ['marcadora02', 'marcadora123'],
+  'demo-inativa': ['inativa', 'senha-demo'],
+  'demo-sem-vinculo': ['sem-vinculo', 'senha-demo'],
+};
+
 async function escolherIdentidadeNaTela(page, id) {
-  await page.getByLabel('Identidade demonstrativa', { exact: true }).selectOption(id);
-  await page.getByRole('button', { name: 'Entrar na demonstração', exact: true }).click();
+  const [usuario, senha] = credenciaisDemo[id];
+  await page.locator('#username').fill(usuario);
+  await page.locator('#password').fill(senha);
+  await page.locator('form button[type=submit]').click();
 }
 
 async function loginDemo(page, identidadeId) {
   await open(page, demo, '/login');
   await page.locator('#username').waitFor();
-  const identidade = page.getByLabel('Identidade demonstrativa', { exact: true });
-  assert.equal(await identidade.count(), 1, 'A sessão sintética precisa de uma entrada própria no login');
+  assert.equal(await page.getByLabel('Identidade demonstrativa', { exact: true }).count(), 0,
+    'A pessoa não deve escolher uma identidade ou perfil');
   await escolherIdentidadeNaTela(page, identidadeId);
   await page.getByRole('navigation').first().waitFor();
+  const esperada = {
+    'demo-marcadora': ['marcadora', 'setor-demo-a'],
+    'demo-marcadora-b': ['marcadora', 'setor-demo-b'],
+    'demo-coordenadora': ['coordenadora', 'setor-demo-a'],
+    'demo-setisd': ['administrador', null],
+  }[identidadeId];
+  if (esperada) {
+    assert.deepEqual(await page.evaluate(() => {
+      const pinia = document.getElementById('app').__vue_app__.config.globalProperties.$pinia;
+      const sessao = pinia._s.get('auth').sessaoSigex;
+      return [sessao.perfil, sessao.setorId];
+    }), esperada, 'O perfil e o setor devem decorrer do vínculo da identidade autenticada.');
+  }
 }
 
 async function menuPrincipal(page) {
@@ -67,6 +91,47 @@ test('a entrada de demonstração está ausente no login institucional', () => w
   await open(page, base, '/login');
   await page.locator('#username').waitFor();
   assert.equal(await page.getByLabel('Identidade demonstrativa', { exact: true }).count(), 0);
+}));
+
+test('a entrada demonstrativa usa os campos originais de usuário e senha', () => withPage(async page => {
+  await open(page, demo, '/login');
+  assert.equal(await page.locator('#username').count(), 1);
+  assert.equal(await page.locator('#password').count(), 1);
+  assert.equal(await page.getByLabel('Identidade demonstrativa', { exact: true }).count(), 0);
+  assert.equal(await page.getByRole('link', { name: 'Solicitar acesso', exact: true }).count(), 1);
+  if (process.env.SIGEX_EVIDENCIAS) {
+    for (const width of [1280, 390]) {
+      await page.setViewportSize({ width, height: 844 });
+      await page.screenshot({ path: process.env.SIGEX_EVIDENCIAS + '/login-' + width + '.png' });
+    }
+  }
+}));
+
+test('a variante institucional não publica credenciais sintéticas nos ativos web', () => withPage(async page => {
+  const response = await page.goto(new URL('/login', base).href);
+  assert.ok(response);
+  const html = await response.text();
+  const ativos = [...html.matchAll(/(?:src|href)="(\/assets\/[^\"]+\.js)"/g)].map(item => item[1]);
+  const conteudos = await Promise.all(ativos.map(async ativo => {
+    const recurso = await page.request.get(new URL(ativo, base).href);
+    assert.equal(recurso.status(), 200);
+    return recurso.text();
+  }));
+  const bundle = conteudos.join('\n');
+  assert.equal(bundle.includes('marcadora123'), false);
+  assert.equal(bundle.includes('coord123'), false);
+}));
+
+test('credenciais inválidas recebem resposta neutra e não criam sessão', () => withPage(async page => {
+  await open(page, demo, '/login');
+  await page.locator('#username').fill('marcadora01');
+  await page.locator('#password').fill('senha-incorreta');
+  await page.getByRole('button', { name: 'Entrar', exact: true }).click();
+  await page.getByRole('alert').filter({ hasText: 'Não foi possível autenticar com os dados informados.' }).waitFor();
+  assert.equal(new URL(page.url()).pathname, '/login');
+  assert.equal(await page.getByRole('navigation').count(), 0);
+  assert.equal(await page.evaluate(() => document.getElementById('app').__vue_app__
+    .config.globalProperties.$pinia._s.get('auth').isAuthenticated), false);
 }));
 
 test('login institucional identifica a usuária mock e preserva a sessão do framework', () => withPage(async page => {
@@ -154,7 +219,7 @@ test('vínculo inativo e identidade sem vínculo ficam no login com feedback', (
   await open(page, demo, '/login');
   for (const id of ['demo-inativa', 'demo-sem-vinculo']) {
     await escolherIdentidadeNaTela(page, id);
-    await page.getByRole('alert').filter({ hasText: 'não possui vínculo demonstrativo ativo' }).waitFor();
+    await page.getByRole('alert').filter({ hasText: /não foi possível autenticar/i }).waitFor();
     assert.equal(new URL(page.url()).pathname, '/login');
     assert.equal((await menuPrincipal(page)).length, 0);
   }

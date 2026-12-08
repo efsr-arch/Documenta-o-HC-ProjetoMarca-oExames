@@ -42,7 +42,7 @@ const ADMIN_GROUP = 'GLO-SEC-HCPE-SETISD';
 
 export const useAuthStore = defineStore('auth', () => {
   const demo = useAcessoSigexDemo();
-  const accessToken = ref(localStorage.getItem('accessToken') || null);
+  const accessToken = ref(demo.modoDemoHabilitado ? null : localStorage.getItem('accessToken'));
   const user = ref<User | null>(null);
   const institucionalAutenticada = computed(() => Boolean(accessToken.value && user.value));
   const isAdmin = computed(() =>
@@ -110,7 +110,13 @@ export const useAuthStore = defineStore('auth', () => {
   }
 
   async function login(username: string, password: string, rememberMe: boolean): Promise<void> {
-    if (demo.sessao) throw new Error('Encerre a sessão demonstrativa antes de entrar na sessão institucional.');
+    if (demo.modoDemoHabilitado) {
+      if (demo.sessao) throw new Error('Encerre a sessão atual antes de entrar novamente.');
+      const atual = invalidarContexto();
+      await demo.autenticar(username, password, atual.signal);
+      exigirContexto(atual);
+      return;
+    }
     const atual = invalidarContexto();
     limpar();
     avisoRestauracao.value = '';
@@ -124,29 +130,18 @@ export const useAuthStore = defineStore('auth', () => {
     publicar(token, await identificar(token, atual.signal), atual);
   }
 
-  function entrarNaDemonstracao(identidadeId: string): void {
-    if (institucionalAutenticada.value || encerramento) {
-      throw new Error('Encerre a sessão institucional antes de entrar na demonstração.');
-    }
-    demo.entrar(identidadeId);
-    invalidarContexto();
-    limpar();
-    avisoRestauracao.value = '';
-  }
-
   async function logout(router?: Router): Promise<void> {
-    const demonstrativa = Boolean(demo.sessao);
-    const atual = invalidarContexto();
-    demo.sair();
-    limpar();
-    if (!demonstrativa) {
-      encerramento ??= transporte.post('/api/logout').then(() => {}, () => {})
-        .finally(() => { encerramento = undefined; });
-      if (router) await router.replace({ name: 'Login', query: { aviso: 'sessao' } });
-      await encerramento;
+    invalidarContexto();
+    if (demo.modoDemoHabilitado) {
+      demo.sair();
+      if (router) await router.push({ name: 'Login' });
       return;
     }
-    if (router && atual === contexto) await router.push({ name: 'Login' });
+    limpar();
+    encerramento ??= transporte.post('/api/logout').then(() => {}, () => {})
+      .finally(() => { encerramento = undefined; });
+    if (router) await router.replace({ name: 'Login', query: { aviso: 'sessao' } });
+    await encerramento;
   }
 
   async function restaurarIdentidade(tokenSalvo: string | null, atual: AbortController): Promise<void> {
@@ -166,6 +161,7 @@ export const useAuthStore = defineStore('auth', () => {
 
   /** Compartilha a restauração inicial, com orçamento único para as duas requisições. */
   function initializeAuth(): Promise<void> {
+    if (demo.modoDemoHabilitado) return Promise.resolve();
     inicializacao ??= (async () => {
       const atual = contexto;
       const timeout = setTimeout(() => atual.abort(), LIMITE_RESTAURACAO_MS);
@@ -188,7 +184,7 @@ export const useAuthStore = defineStore('auth', () => {
 
   return {
     accessToken, user, isAuthenticated, institucionalAutenticada, isAdmin,
-    sessaoSigex, identidadeDaSessao, pode, login, entrarNaDemonstracao, logout,
+    sessaoSigex, identidadeDaSessao, pode, login, logout,
     sinalDaSessao, renovarSessao, avisoRestauracao, initializeAuth,
   };
 });

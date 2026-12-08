@@ -62,11 +62,13 @@ for (const largura of [1280, 390]) test('solicitação sintética, validação e
   assert.equal((await pendentes()).length, 0);
   await p.evaluate(() => document.getElementById('app').__vue_app__.config.globalProperties.$router.push('/coordenacao'));
   await p.locator('#username').waitFor();
-  await p.getByLabel('Identidade demonstrativa').selectOption('demo-sem-vinculo');
-  await p.getByRole('button', { name: 'Entrar na demonstração' }).click();
-  await p.getByRole('alert').filter({ hasText: /não possui vínculo/i }).waitFor();
-  await p.getByLabel('Identidade demonstrativa').selectOption('demo-coordenadora');
-  await p.getByRole('button', { name: 'Entrar na demonstração' }).click();
+  await p.locator('#username').fill('sem-vinculo');
+  await p.locator('#password').fill('senha-demo');
+  await p.locator('form button[type=submit]').click();
+  await p.getByRole('alert').filter({hasText:/não foi possível autenticar/i}).waitFor();
+  await p.locator('#username').fill('coordenadora');
+  await p.locator('#password').fill('coord123');
+  await p.locator('form button[type=submit]').click();
   await p.waitForURL('**/visao-geral');
   const lista = await pendentes();
   assert.equal(lista.length, 1);

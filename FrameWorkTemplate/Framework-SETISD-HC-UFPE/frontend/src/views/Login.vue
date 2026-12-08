@@ -28,7 +28,7 @@
             </button>
           </div>
         </div>
-        <div class="mb-6">
+        <div v-if="!demo.modoDemoHabilitado" class="mb-6">
           <label class="flex items-center">
             <input type="checkbox" v-model="rememberMe" class="form-checkbox h-5 w-5 text-orange-600">
             <span class="ml-2 text-sm">Lembrar de mim</span>
@@ -49,16 +49,9 @@
           </Button>
         </div>
       </form>
-      <form v-if="demo.opcoesLogin.length" class="mt-6 space-y-3 border-t border-stone-200 pt-5" @submit.prevent="entrarDemo">
-        <h2 class="font-semibold text-paper-text">Ambiente demonstrativo</h2>
-        <p class="text-sm text-stone-600">Use uma identidade sintética. Esta sessão é local ao navegador e não autoriza APIs institucionais.</p>
-        <label class="block text-sm font-bold" for="identidade-demo">Identidade demonstrativa</label>
-        <select id="identidade-demo" v-model="identidadeDemo" required class="w-full rounded border border-stone-400 p-2 text-sm">
-          <option disabled value="">Selecione uma identidade</option>
-          <option v-for="identidade in demo.opcoesLogin" :key="identidade.id" :value="identidade.id">{{ identidade.nome }}</option>
-        </select>
-        <Button type="submit" :disabled="loading || !identidadeDemo">Entrar na demonstração</Button>
-      </form>
+      <p v-if="demo.modoDemoHabilitado" class="mt-4 text-xs text-stone-600">
+        Ambiente demonstrativo. Use credenciais sintéticas. Esta sessão é local ao navegador e não autoriza APIs institucionais.
+      </p>
       <RouterLink to="/solicitar-acesso" class="mt-5 inline-block font-semibold text-paper-primary underline">Solicitar acesso</RouterLink>
     </Card>
     <div v-if="error" class="mt-4 bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded relative" role="alert">
@@ -94,7 +87,6 @@ const passwordVisible = ref(false);
 const router = useRouter();
 const route = useRoute();
 const demo = useAcessoSigexDemo();
-const identidadeDemo = ref('');
 const authStore = useAuthStore();
 
 const passwordFieldType = computed(() => passwordVisible.value ? 'text' : 'password');
@@ -122,14 +114,4 @@ const handleLogin = async () => {
     loading.value = false;
   }
 };
-/** Abre a sessão de demonstração pelo cadastro sintético existente. */
-async function entrarDemo(): Promise<void> {
-  error.value = '';
-  try {
-    authStore.entrarNaDemonstracao(identidadeDemo.value);
-    await router.push('/');
-  } catch (falha) {
-    error.value = falha instanceof Error ? falha.message : 'Não foi possível entrar na demonstração.';
-  }
-}
 </script>
