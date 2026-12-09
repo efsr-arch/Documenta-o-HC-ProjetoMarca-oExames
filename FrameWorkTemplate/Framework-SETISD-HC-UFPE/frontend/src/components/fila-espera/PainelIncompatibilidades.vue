@@ -35,7 +35,7 @@
         </label>
       </form>
 
-      <button type="button" class="acao primaria" @click="abrirNovaRegra">
+      <button v-if="podeGerenciarRegras" type="button" class="acao primaria" @click="abrirNovaRegra">
         + Nova regra de incompatibilidade
       </button>
     </div>
@@ -90,12 +90,17 @@
               </span>
             </td>
             <td class="td-acoes">
-              <button type="button" class="acao" @click="alternarStatus(regra)">
-                {{ regra.ativa ? 'Desativar' : 'Ativar' }}
-              </button>
-              <button type="button" class="acao" @click="abrirEdicaoRegra(regra)">
-                Editar
-              </button>
+              <template v-if="podeGerenciarRegras">
+                <button type="button" class="acao" @click="alternarStatus(regra)">
+                  {{ regra.ativa ? 'Desativar' : 'Ativar' }}
+                </button>
+
+                <button type="button" class="acao" @click="abrirEdicaoRegra(regra)">
+                  Editar
+                </button>
+              </template>
+
+              <span v-else>Somente consulta</span>
             </td>
           </tr>
           <tr v-if="!regrasFiltradas.length">
@@ -110,11 +115,13 @@
 
     <!-- Modal: Nova / Editar Regra -->
     <Modal :show="modalAberto" @close="modalAberto = false">
-      <template #header>{{ editandoId ? 'Editar regra de incompatibilidade' : 'Nova regra de incompatibilidade' }}</template>
+      <template #header>{{ editandoId ? 'Editar regra de incompatibilidade' : 'Nova regra de incompatibilidade'
+      }}</template>
       <form id="form-regra" class="space-y-3" @submit.prevent="salvar">
         <div>
           <label class="campo-rotulo" for="regra-titulo">Título da regra</label>
-          <input id="regra-titulo" v-model="form.titulo" class="campo" type="text" required placeholder="Ex: Contraste iodado em gestantes" />
+          <input id="regra-titulo" v-model="form.titulo" class="campo" type="text" required
+            placeholder="Ex: Contraste iodado em gestantes" />
         </div>
 
         <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -153,14 +160,8 @@
 
           <div v-else-if="form.tipo === 'condicao_clinica'">
             <label class="campo-rotulo" for="regra-condicao">Condição clínica</label>
-            <input
-              id="regra-condicao"
-              v-model="form.condicaoClinica"
-              list="lista-condicoes-clinicas"
-              class="campo"
-              type="text"
-              placeholder="Selecione ou digite a condição"
-            />
+            <input id="regra-condicao" v-model="form.condicaoClinica" list="lista-condicoes-clinicas" class="campo"
+              type="text" placeholder="Selecione ou digite a condição" />
             <datalist id="lista-condicoes-clinicas">
               <option v-for="c in condicoesClinicasPadrao" :key="c" :value="c" />
             </datalist>
@@ -184,14 +185,8 @@
 
         <div v-if="form.tipo === 'recurso_grade'">
           <label class="campo-rotulo" for="regra-cond-rec">Condição sinalizada que exige o recurso</label>
-          <input
-            id="regra-cond-rec"
-            v-model="form.condicaoClinica"
-            list="lista-condicoes-clinicas"
-            class="campo"
-            type="text"
-            placeholder="Ex: Necessita sedação"
-          />
+          <input id="regra-cond-rec" v-model="form.condicaoClinica" list="lista-condicoes-clinicas" class="campo"
+            type="text" placeholder="Ex: Necessita sedação" />
         </div>
 
         <div>
@@ -215,23 +210,28 @@
 </template>
 
 <script setup lang="ts">
-import { computed, reactive, ref } from 'vue';
+import { computed, reactive, ref, watch } from 'vue';
 import { MagnifyingGlassIcon } from '@heroicons/vue/24/outline';
 import { useToast } from 'vue-toastification';
 import Modal from '../Modal.vue';
 import { condicoesClinicasPadrao } from '../../data/gestaoVagas';
 import { normalizarTexto } from '../../services/gestaoVagasService';
-import { useFilasStore } from '../../stores/filas';
-import { useGestaoVagasStore } from '../../stores/gestaoVagas';
+import { useFilasAutorizadas } from '../../stores/filasAutorizadas';
+import { useAuthStore } from '../../stores/auth';
 import type {
   RegraIncompatibilidade,
   SeveridadeIncompatibilidade,
   TipoRegraIncompatibilidade,
 } from '../../types/gestaoVagas';
 
-const gestao = useGestaoVagasStore();
-const filas = useFilasStore();
+const filas = useFilasAutorizadas();
+const auth = useAuthStore();
+const gestao = computed(() => filas.gestaoVagas);
 const toast = useToast();
+
+const podeGerenciarRegras = computed(() =>
+  auth.pode('coordenacao.acessar'),
+);
 
 const filtros = reactive({
   busca: '',
@@ -241,12 +241,12 @@ const filtros = reactive({
 });
 
 const examesDisponiveis = computed(() =>
-  [...new Set(gestao.grades.map(g => g.exame))].sort(),
+  [...new Set(gestao.value.grades.map(g => g.exame))].sort(),
 );
 
 const regrasFiltradas = computed(() => {
   const termo = normalizarTexto(filtros.busca);
-  return gestao.regras.filter(regra => {
+  return gestao.value.regras.filter(regra => {
     if (termo) {
       const alvo = normalizarTexto(
         [regra.titulo, regra.descricao, regra.exameOrigem, regra.exameConflitante ?? '', regra.condicaoClinica ?? ''].join(' '),
@@ -266,7 +266,7 @@ const todasSolicitacoes = computed(() => [...filas.espera, ...filas.marcacao]);
 const ocorrenciasPorRegra = computed(() => {
   const mapa = new Map<string, number>();
   for (const item of todasSolicitacoes.value) {
-    const analise = gestao.analisarSolicitacao(item, todasSolicitacoes.value);
+    const analise = gestao.value.analisarSolicitacao(item, todasSolicitacoes.value);
     for (const occ of analise.incompatibilidades) {
       if (!occ.resolvida) {
         mapa.set(occ.regraId, (mapa.get(occ.regraId) ?? 0) + 1);
@@ -287,8 +287,24 @@ function rotuloTipo(tipo: TipoRegraIncompatibilidade): string {
 }
 
 function alternarStatus(regra: RegraIncompatibilidade): void {
-  gestao.alternarRegra(regra.id);
-  toast.success(`Regra "${regra.titulo}" ${regra.ativa ? 'ativada' : 'desativada'}.`);
+  if (!podeGerenciarRegras.value) {
+    toast.error('Apenas a coordenação pode alterar regras.');
+    return;
+  }
+
+  const resultado = gestao.value.alternarRegra(
+    regra.id,
+    auth.sessaoSigex!.identidadeId,
+  );
+
+  if (!resultado) {
+    toast.error('Não foi possível alterar a regra.');
+    return;
+  }
+
+  toast.success(
+    `Regra "${regra.titulo}" ${regra.ativa ? 'ativada' : 'desativada'}.`
+  );
 }
 
 const modalAberto = ref(false);
@@ -321,6 +337,10 @@ const form = reactive<{
 });
 
 function abrirNovaRegra(): void {
+  if (!podeGerenciarRegras.value) {
+    toast.error('Apenas a coordenação pode gerenciar regras.');
+    return;
+  }
   editandoId.value = null;
   erroModal.value = '';
   Object.assign(form, {
@@ -340,6 +360,10 @@ function abrirNovaRegra(): void {
 }
 
 function abrirEdicaoRegra(regra: RegraIncompatibilidade): void {
+  if (!podeGerenciarRegras.value) {
+    toast.error('Apenas a coordenação pode gerenciar regras.');
+    return;
+  }
   editandoId.value = regra.id;
   erroModal.value = '';
   Object.assign(form, {
@@ -359,6 +383,10 @@ function abrirEdicaoRegra(regra: RegraIncompatibilidade): void {
 }
 
 function salvar(): void {
+  if (!podeGerenciarRegras.value) {
+    toast.error('Apenas a coordenação pode gerenciar regras.');
+    return;
+  }
   erroModal.value = '';
   if (form.tipo === 'exame_exame' && form.exameOrigem === '*') {
     erroModal.value = 'Selecione um exame específico de origem para regras entre exames.';
@@ -373,7 +401,7 @@ function salvar(): void {
     return;
   }
 
-  const res = gestao.salvarRegra({
+  const res = gestao.value.salvarRegra({
     id: editandoId.value ?? undefined,
     titulo: form.titulo,
     tipo: form.tipo,
@@ -386,7 +414,7 @@ function salvar(): void {
     ativa: form.ativa,
     descricao: form.descricao,
     orientacao: form.orientacao,
-  });
+  }, auth.sessaoSigex!.identidadeId);
 
   if (!res.ok) {
     erroModal.value = res.erro ?? 'Não foi possível salvar a regra.';
@@ -395,50 +423,261 @@ function salvar(): void {
   toast.success(editandoId.value ? 'Regra de incompatibilidade atualizada.' : 'Nova regra de incompatibilidade cadastrada.');
   modalAberto.value = false;
 }
+watch(
+  () => auth.sessaoSigex,
+  () => {
+    modalAberto.value = false;
+    editandoId.value = null;
+    erroModal.value = '';
+  },
+  { flush: 'sync' },
+);
 </script>
 
 <style scoped>
-.painel-incompatibilidades { display: grid; gap: 16px; }
-.topo-filtros { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 12px; }
-.filtros { display: flex; flex-wrap: wrap; gap: 10px; flex: 1 1 540px; }
-.busca { position: relative; flex: 2 1 220px; }
-.icone-busca { position: absolute; top: 14px; left: 12px; width: 12px; height: 12px; color: #8a7c75; pointer-events: none; }
-.filtro { flex: 1 1 130px; min-width: 0; }
-input, select, textarea { width: 100%; height: 40px; border: 1px solid #dfd0c4; border-radius: 9px; background: #fffdfc; padding: 0 12px; color: #514843; font-size: 12px; }
-.busca input { padding-left: 30px; }
+.painel-incompatibilidades {
+  display: grid;
+  gap: 16px;
+}
 
-.tabela { overflow-x: auto; border: 1px solid #e8d6c6; border-radius: 10px; }
-table { width: 100%; border-collapse: collapse; text-align: left; }
-th { padding: 10px 12px; background: #f5e8db; border-bottom: 1px solid #ebd4c3; color: #593d37; font-size: 11px; white-space: nowrap; }
-td { padding: 12px; border-bottom: 1px solid #eee2d7; color: #403533; font-size: 12px; vertical-align: top; }
-tbody tr:last-child td { border-bottom: 0; }
-tbody tr:hover { background: #fcf7f0; }
+.topo-filtros {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: 12px;
+}
 
-.td-desc { min-width: 240px; max-width: 340px; }
-.td-desc strong { display: block; color: #3b1c1d; }
-.td-desc p { margin-top: 3px; font-size: 11px; color: #6f655f; line-height: 1.4; }
-.td-criterio { white-space: nowrap; font-weight: 700; }
-.td-criterio .sub { display: block; margin-top: 2px; font-size: 11px; font-weight: 400; color: #796963; }
+.filtros {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  flex: 1 1 540px;
+}
 
-.chip-tipo { display: inline-block; padding: 3px 8px; border-radius: 6px; background: #f5ebe2; color: #62463d; font-size: 11px; font-weight: 700; white-space: nowrap; }
-.badge-sev { display: inline-block; padding: 4px 8px; border-radius: 7px; font-size: 10.5px; font-weight: 800; text-transform: uppercase; white-space: nowrap; }
-.badge-sev.bloqueante { background: #fce8ea; color: #9f222d; }
-.badge-sev.alerta { background: #ffeed6; color: #89511a; }
+.busca {
+  position: relative;
+  flex: 2 1 220px;
+}
 
-.badge-ativa { display: inline-block; padding: 4px 8px; border-radius: 6px; font-size: 10.5px; font-weight: 700; }
-.badge-ativa.ativa { background: #e0eee2; color: #2d6a4f; }
-.badge-ativa.inativa { background: #efedeb; color: #6f6a66; }
+.icone-busca {
+  position: absolute;
+  top: 14px;
+  left: 12px;
+  width: 12px;
+  height: 12px;
+  color: #8a7c75;
+  pointer-events: none;
+}
 
-.td-acoes { display: flex; gap: 6px; white-space: nowrap; }
-.acao { display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-height: 34px; padding: 6px 11px; border: 1px solid var(--color-paper-primary); border-radius: 9px; background: #fffdfc; color: var(--color-paper-primary); font-size: 11px; font-weight: 700; cursor: pointer; white-space: nowrap; }
-.acao:hover:not(:disabled) { background: #f7e8df; }
-.acao.primaria { background: var(--color-paper-primary); border-color: var(--color-paper-primary); color: #fff; min-height: 40px; }
-.acao.primaria:hover:not(:disabled) { background: var(--color-paper-primary-hover); }
+.filtro {
+  flex: 1 1 130px;
+  min-width: 0;
+}
 
-.vazio { text-align: center; padding: 32px 16px; }
-.vazio p { margin-top: 6px; color: #796963; }
+input,
+select,
+textarea {
+  width: 100%;
+  height: 40px;
+  border: 1px solid #dfd0c4;
+  border-radius: 9px;
+  background: #fffdfc;
+  padding: 0 12px;
+  color: #514843;
+  font-size: 12px;
+}
 
-.campo-rotulo { display: block; margin-bottom: 4px; font-size: 12px; font-weight: 700; color: #62463d; }
-.campo { width: 100%; height: 38px; border: 1px solid #ded5ce; border-radius: 8px; background: #fff; padding: 0 11px; font-size: 12.5px; color: #514843; }
-.campo.area { height: auto; padding: 8px 11px; resize: vertical; }
+.busca input {
+  padding-left: 30px;
+}
+
+.tabela {
+  overflow-x: auto;
+  border: 1px solid #e8d6c6;
+  border-radius: 10px;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+th {
+  padding: 10px 12px;
+  background: #f5e8db;
+  border-bottom: 1px solid #ebd4c3;
+  color: #593d37;
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+td {
+  padding: 12px;
+  border-bottom: 1px solid #eee2d7;
+  color: #403533;
+  font-size: 12px;
+  vertical-align: top;
+}
+
+tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+tbody tr:hover {
+  background: #fcf7f0;
+}
+
+.td-desc {
+  min-width: 240px;
+  max-width: 340px;
+}
+
+.td-desc strong {
+  display: block;
+  color: #3b1c1d;
+}
+
+.td-desc p {
+  margin-top: 3px;
+  font-size: 11px;
+  color: #6f655f;
+  line-height: 1.4;
+}
+
+.td-criterio {
+  white-space: nowrap;
+  font-weight: 700;
+}
+
+.td-criterio .sub {
+  display: block;
+  margin-top: 2px;
+  font-size: 11px;
+  font-weight: 400;
+  color: #796963;
+}
+
+.chip-tipo {
+  display: inline-block;
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: #f5ebe2;
+  color: #62463d;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.badge-sev {
+  display: inline-block;
+  padding: 4px 8px;
+  border-radius: 7px;
+  font-size: 10.5px;
+  font-weight: 800;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.badge-sev.bloqueante {
+  background: #fce8ea;
+  color: #9f222d;
+}
+
+.badge-sev.alerta {
+  background: #ffeed6;
+  color: #89511a;
+}
+
+.badge-ativa {
+  display: inline-block;
+  padding: 4px 8px;
+  border-radius: 6px;
+  font-size: 10.5px;
+  font-weight: 700;
+}
+
+.badge-ativa.ativa {
+  background: #e0eee2;
+  color: #2d6a4f;
+}
+
+.badge-ativa.inativa {
+  background: #efedeb;
+  color: #6f6a66;
+}
+
+.td-acoes {
+  display: flex;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.acao {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 34px;
+  padding: 6px 11px;
+  border: 1px solid var(--color-paper-primary);
+  border-radius: 9px;
+  background: #fffdfc;
+  color: var(--color-paper-primary);
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.acao:hover:not(:disabled) {
+  background: #f7e8df;
+}
+
+.acao.primaria {
+  background: var(--color-paper-primary);
+  border-color: var(--color-paper-primary);
+  color: #fff;
+  min-height: 40px;
+}
+
+.acao.primaria:hover:not(:disabled) {
+  background: var(--color-paper-primary-hover);
+}
+
+.vazio {
+  text-align: center;
+  padding: 32px 16px;
+}
+
+.vazio p {
+  margin-top: 6px;
+  color: #796963;
+}
+
+.campo-rotulo {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #62463d;
+}
+
+.campo {
+  width: 100%;
+  height: 38px;
+  border: 1px solid #ded5ce;
+  border-radius: 8px;
+  background: #fff;
+  padding: 0 11px;
+  font-size: 12.5px;
+  color: #514843;
+}
+
+.campo.area {
+  height: auto;
+  padding: 8px 11px;
+  resize: vertical;
+}
 </style>

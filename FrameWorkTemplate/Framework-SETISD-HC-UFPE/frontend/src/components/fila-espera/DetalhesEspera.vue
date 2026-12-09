@@ -9,7 +9,8 @@
   <section class="prioridade" aria-label="Indicador de prioridade">
     <p class="mb-2 font-semibold">Prioridade operacional demonstrativa</p>
     <IndicadorPrioridade :valor="prioridade?.pontuacao ?? null" />
-    <p v-if="faltantes.length" class="legenda">Critérios a conferir · {{ faltantes.map(criterio => rotulosPrioridade[criterio]).join(', ') }}</p>
+    <p v-if="faltantes.length" class="legenda">Critérios a conferir · {{faltantes.map(criterio =>
+      rotulosPrioridade[criterio]).join(', ') }}</p>
     <p class="legenda">O tempo de espera é informativo.</p>
   </section>
 
@@ -31,7 +32,8 @@
       <div class="grade-metricas">
         <span>
           Ocupação:
-          <strong>{{ analise.disponibilidade.grade.vagasOcupadas }}/{{ analise.disponibilidade.capacidadeOperacional }}</strong>
+          <strong>{{ analise.disponibilidade.grade.vagasOcupadas }}/{{ analise.disponibilidade.capacidadeOperacional
+            }}</strong>
           ({{ analise.disponibilidade.taxaOcupacao }}%)
         </span>
         <span>
@@ -40,10 +42,8 @@
         </span>
       </div>
       <div class="trilho-capacidade" aria-hidden="true">
-        <span
-          :class="{ critico: analise.disponibilidade.taxaOcupacao >= 85 }"
-          :style="{ width: analise.disponibilidade.taxaOcupacao + '%' }"
-        ></span>
+        <span :class="{ critico: analise.disponibilidade.taxaOcupacao >= limiteOcupacaoCritica }"
+          :style="{ width: analise.disponibilidade.taxaOcupacao + '%' }"></span>
       </div>
       <div class="recursos-grade">
         <span class="chip-recurso" :class="{ ativo: analise.disponibilidade.grade.aceitaContraste }">
@@ -53,11 +53,8 @@
           Sedação: {{ analise.disponibilidade.grade.suporteSedacao ? 'Com suporte' : 'Sem suporte' }}
         </span>
         <button
-          v-if="!analise.disponibilidade.temVaga && !analise.disponibilidade.grade.bloqueada"
-          type="button"
-          class="btn-mini"
-          @click="emit('abrir-vaga-extra', analise.disponibilidade.grade.id)"
-        >
+          v-if="podeGerenciarVagas && !analise.disponibilidade.temVaga && !analise.disponibilidade.grade.bloqueada"
+          type="button" class="btn-mini" @click="emit('abrir-vaga-extra', analise.disponibilidade.grade.id)">
           + Abrir 1 vaga extra
         </button>
       </div>
@@ -77,10 +74,8 @@
         <h3 id="titulo-incomp-detalhe">Incompatibilidades e triagem clínica</h3>
         <p class="subtexto">Verificação de conflitos entre exames, preparo e requisitos do equipamento.</p>
       </div>
-      <span
-        class="badge-vaga"
-        :class="analise.bloqueantesPendentes > 0 ? 'bloqueante' : analise.alertasPendentes > 0 ? 'atencao' : 'ok'"
-      >
+      <span class="badge-vaga"
+        :class="analise.bloqueantesPendentes > 0 ? 'bloqueante' : analise.alertasPendentes > 0 ? 'atencao' : 'ok'">
         {{
           analise.bloqueantesPendentes > 0
             ? analise.bloqueantesPendentes + ' bloqueante(s)'
@@ -97,19 +92,15 @@
       <div class="chips-condicoes" v-if="condicoes.length">
         <span v-for="cond in condicoes" :key="cond" class="chip-condicao">
           {{ cond }}
-          <button
-            type="button"
-            class="remover-cond"
-            :aria-label="'Remover condição ' + cond"
-            @click="emit('remover-condicao', cond)"
-          >
+          <button v-if="podeRegistrarParecer" type="button" class="remover-cond"
+            :aria-label="'Remover condição ' + cond" @click="emit('remover-condicao', cond)">
             ×
           </button>
         </span>
       </div>
       <p v-else class="vazio-mini">Nenhuma condição clínica sinalizada nesta solicitação.</p>
 
-      <div class="adicionar-condicao">
+      <div v-if="podeRegistrarCondicoes" class="adicionar-condicao">
         <select v-model="novaCondicao" aria-label="Selecionar condição clínica para sinalizar">
           <option value="">Sinalizar condição clínica…</option>
           <option v-for="op in condicoesDisponiveis" :key="op" :value="op">{{ op }}</option>
@@ -122,12 +113,8 @@
 
     <!-- Lista de incompatibilidades detectadas -->
     <div v-if="analise.incompatibilidades.length" class="lista-ocorrencias">
-      <article
-        v-for="occ in analise.incompatibilidades"
-        :key="occ.regraId"
-        class="ocorrencia"
-        :class="occ.resolvida ? 'resolvida' : occ.severidade"
-      >
+      <article v-for="occ in analise.incompatibilidades" :key="occ.regraId" class="ocorrencia"
+        :class="occ.resolvida ? 'resolvida' : occ.severidade">
         <div class="ocorrencia-topo">
           <strong>{{ occ.titulo }}</strong>
           <span class="badge-sev" :class="occ.resolvida ? 'resolvida' : occ.severidade">
@@ -142,39 +129,29 @@
             <strong>Parecer registrado:</strong> {{ occ.justificativaResolucao }}
             <span class="meta-parecer">({{ occ.resolvidaPor }} · {{ occ.resolvidaEm }})</span>
           </p>
-          <button type="button" class="btn-link" @click="emit('reabrir-incompatibilidade', occ.regraId)">
+          <button v-if="podeRegistrarParecer" type="button" class="btn-link"
+            @click="emit('reabrir-incompatibilidade', occ.regraId)">
             Reabrir pendência
           </button>
         </div>
 
-        <div v-else class="acoes-ocorrencia">
+        <div v-else-if="podeRegistrarParecer" class="acoes-ocorrencia">
           <template v-if="regraEmResolucao === occ.regraId">
-            <input
-              v-model="justificativaTexto"
-              type="text"
+            <input v-model="justificativaTexto" type="text"
               placeholder="Descreva a liberação técnica / parecer clínico…"
-              aria-label="Justificativa para liberação da incompatibilidade"
-            />
+              aria-label="Justificativa para liberação da incompatibilidade" />
             <div class="acoes-parecer">
               <button type="button" class="btn-mini" @click="regraEmResolucao = ''; justificativaTexto = ''">
                 Cancelar
               </button>
-              <button
-                type="button"
-                class="btn-mini primario"
-                :disabled="!justificativaTexto.trim()"
-                @click="confirmarResolucao(occ.regraId)"
-              >
+              <button type="button" class="btn-mini primario" :disabled="!justificativaTexto.trim()"
+                @click="confirmarResolucao(occ.regraId)">
                 Registrar liberação
               </button>
             </div>
           </template>
-          <button
-            v-else
-            type="button"
-            class="btn-mini"
-            @click="regraEmResolucao = occ.regraId; justificativaTexto = ''"
-          >
+          <button v-else type="button" class="btn-mini"
+            @click="regraEmResolucao = occ.regraId; justificativaTexto = ''">
             Registrar parecer / liberar
           </button>
         </div>
@@ -199,6 +176,10 @@ const props = defineProps<{
   analise: AnaliseSolicitacao;
   condicoes: readonly string[];
   prioridade?: ResultadoProtocolo;
+  podeGerenciarVagas: boolean;
+  podeRegistrarParecer: boolean;
+  podeRegistrarCondicoes: boolean;
+  limiteOcupacaoCritica: number;
 }>();
 
 const emit = defineEmits<{
@@ -250,83 +231,417 @@ function textoStatusVaga(disp: AnaliseDisponibilidade): string {
 }
 
 function adicionarCondicao(): void {
-  if (!novaCondicao.value) return;
+  if (!props.podeRegistrarCondicoes || !novaCondicao.value) return;
+
   emit('adicionar-condicao', novaCondicao.value);
   novaCondicao.value = '';
 }
 
 function confirmarResolucao(regraId: string): void {
+  if (!props.podeRegistrarParecer) return;
+
   const texto = justificativaTexto.value.trim();
+
   if (!texto) return;
-  emit('resolver-incompatibilidade', { regraId, justificativa: texto });
+
+  emit('resolver-incompatibilidade', {
+    regraId,
+    justificativa: texto,
+  });
+
   regraEmResolucao.value = '';
   justificativaTexto.value = '';
 }
 </script>
 
 <style scoped>
-.dados { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-.dados div { padding: 10px 12px; border: 1px solid #eee4db; border-radius: 9px; background: #faf7f2; }
-.dados .amplo { grid-column: 1 / -1; }
-dt, .legenda { color: #796963; font-size: 11px; }
-dd { margin-top: 4px; font-size: 13px; font-weight: 700; overflow-wrap: anywhere; }
-.prioridade { border-top: 1px solid #eee4db; margin-top: 16px; padding-top: 12px; font-size: 13px; }
-.legenda { margin-top: 6px; }
+.dados {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
 
-.bloco-gestao { border-top: 1px solid #eee4db; margin-top: 16px; padding-top: 14px; display: grid; gap: 10px; }
-.bloco-topo { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
-.bloco-topo h3 { font-size: 14px; font-weight: 800; color: #3b1c1d; }
-.subtexto { font-size: 11px; color: #796963; margin-top: 2px; }
-.badge-vaga { display: inline-flex; align-items: center; padding: 4px 9px; border-radius: 7px; font-size: 11px; font-weight: 800; white-space: nowrap; }
-.badge-vaga.ok { background: #e0eee2; color: #2d6a4f; }
-.badge-vaga.atencao { background: #ffeed6; color: #89511a; }
-.badge-vaga.bloqueante { background: #fce8ea; color: #9f222d; }
+.dados div {
+  padding: 10px 12px;
+  border: 1px solid #eee4db;
+  border-radius: 9px;
+  background: #faf7f2;
+}
 
-.grade-resumo { padding: 11px 12px; border: 1px solid #eee4db; border-radius: 10px; background: #faf7f2; display: grid; gap: 8px; }
-.grade-metricas { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; font-size: 12px; color: #514843; }
-.trilho-capacidade { height: 8px; overflow: hidden; border-radius: 10px; background: #efe2d8; }
-.trilho-capacidade span { display: block; height: 100%; border-radius: inherit; background: #328457; transition: width .2s ease; }
-.trilho-capacidade span.critico { background: #c53a32; }
-.recursos-grade { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-.chip-recurso { padding: 3px 8px; border-radius: 6px; background: #efe8e1; color: #6f655f; font-size: 10.5px; font-weight: 700; }
-.chip-recurso.ativo { background: #e5edf7; color: #335877; }
+.dados .amplo {
+  grid-column: 1 / -1;
+}
 
-.condicoes-wrap { padding: 10px 12px; border: 1px solid #eee4db; border-radius: 10px; background: #faf7f2; display: grid; gap: 8px; }
-.rotulo-mini { font-size: 11px; font-weight: 700; color: #62463d; }
-.vazio-mini { font-size: 11px; color: #827770; }
-.chips-condicoes { display: flex; flex-wrap: wrap; gap: 6px; }
-.chip-condicao { display: inline-flex; align-items: center; gap: 6px; padding: 4px 8px; border-radius: 7px; background: #fff0d9; color: #7e4b18; font-size: 11px; font-weight: 700; }
-.remover-cond { background: none; border: 0; color: inherit; font-weight: 800; cursor: pointer; line-height: 1; padding: 0 2px; }
-.adicionar-condicao { display: flex; flex-wrap: wrap; gap: 8px; }
-.adicionar-condicao select { flex: 1 1 200px; height: 34px; border: 1px solid #dfd0c4; border-radius: 8px; background: #fffdfc; padding: 0 10px; font-size: 11.5px; color: #514843; }
+dt,
+.legenda {
+  color: #796963;
+  font-size: 11px;
+}
 
-.lista-ocorrencias { display: grid; gap: 8px; }
-.ocorrencia { padding: 11px 12px; border-radius: 10px; border: 1px solid #eee4db; background: #fffdfc; display: grid; gap: 5px; font-size: 12px; }
-.ocorrencia.bloqueante { border-color: #f0b9be; background: #fff6f7; }
-.ocorrencia.alerta { border-color: #f1ce98; background: #fff8eb; }
-.ocorrencia.resolvida { border-color: #cde3d1; background: #f4faf5; }
-.ocorrencia-topo { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.badge-sev { padding: 3px 7px; border-radius: 6px; font-size: 10px; font-weight: 800; text-transform: uppercase; }
-.badge-sev.bloqueante { background: #f7d7da; color: #8f252b; }
-.badge-sev.alerta { background: #ffeed6; color: #89511a; }
-.badge-sev.resolvida { background: #e0eee2; color: #2d6a4f; }
-.ocorrencia-motivo { color: #403533; line-height: 1.45; }
-.ocorrencia-orientacao { color: #6f655f; font-size: 11px; }
-.parecer-registrado { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding-top: 6px; border-top: 1px dashed #cde3d1; font-size: 11px; color: #2d6a4f; }
-.meta-parecer { color: #5c7c68; }
-.acoes-ocorrencia { display: grid; gap: 6px; padding-top: 4px; }
-.acoes-ocorrencia input { height: 34px; border: 1px solid #dfd0c4; border-radius: 8px; background: #fff; padding: 0 10px; font-size: 12px; color: #403533; }
-.acoes-parecer { display: flex; justify-content: flex-end; gap: 6px; }
+dd {
+  margin-top: 4px;
+  font-size: 13px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
 
-.btn-mini { display: inline-flex; align-items: center; justify-content: center; padding: 5px 10px; border: 1px solid var(--color-paper-primary); border-radius: 8px; background: #fffdfc; color: var(--color-paper-primary); font-size: 11px; font-weight: 700; cursor: pointer; }
-.btn-mini:hover:not(:disabled) { background: #f7e8df; }
-.btn-mini:disabled { opacity: .5; cursor: default; }
-.btn-mini.primario { background: var(--color-paper-primary); color: #fff; }
-.btn-mini.primario:hover:not(:disabled) { background: var(--color-paper-primary-hover); }
-.btn-link { background: none; border: 0; color: var(--color-paper-primary); font-size: 11px; font-weight: 700; text-decoration: underline; cursor: pointer; }
+.prioridade {
+  border-top: 1px solid #eee4db;
+  margin-top: 16px;
+  padding-top: 12px;
+  font-size: 13px;
+}
 
-.alerta-inline { padding: 9px 11px; border-radius: 8px; font-size: 11.5px; }
-.alerta-inline.ok { background: #eaf5ec; color: #2d6a4f; border: 1px solid #d5e6d8; }
-.alerta-inline.aviso { background: #fff2dd; color: #805724; border: 1px solid #f1ce98; }
-.alerta-inline.erro { background: #fce8ea; color: #8f252b; border: 1px solid #f0b9be; }
+.legenda {
+  margin-top: 6px;
+}
+
+.bloco-gestao {
+  border-top: 1px solid #eee4db;
+  margin-top: 16px;
+  padding-top: 14px;
+  display: grid;
+  gap: 10px;
+}
+
+.bloco-topo {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.bloco-topo h3 {
+  font-size: 14px;
+  font-weight: 800;
+  color: #3b1c1d;
+}
+
+.subtexto {
+  font-size: 11px;
+  color: #796963;
+  margin-top: 2px;
+}
+
+.badge-vaga {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 9px;
+  border-radius: 7px;
+  font-size: 11px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.badge-vaga.ok {
+  background: #e0eee2;
+  color: #2d6a4f;
+}
+
+.badge-vaga.atencao {
+  background: #ffeed6;
+  color: #89511a;
+}
+
+.badge-vaga.bloqueante {
+  background: #fce8ea;
+  color: #9f222d;
+}
+
+.grade-resumo {
+  padding: 11px 12px;
+  border: 1px solid #eee4db;
+  border-radius: 10px;
+  background: #faf7f2;
+  display: grid;
+  gap: 8px;
+}
+
+.grade-metricas {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  color: #514843;
+}
+
+.trilho-capacidade {
+  height: 8px;
+  overflow: hidden;
+  border-radius: 10px;
+  background: #efe2d8;
+}
+
+.trilho-capacidade span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: #328457;
+  transition: width .2s ease;
+}
+
+.trilho-capacidade span.critico {
+  background: #c53a32;
+}
+
+.recursos-grade {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.chip-recurso {
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: #efe8e1;
+  color: #6f655f;
+  font-size: 10.5px;
+  font-weight: 700;
+}
+
+.chip-recurso.ativo {
+  background: #e5edf7;
+  color: #335877;
+}
+
+.condicoes-wrap {
+  padding: 10px 12px;
+  border: 1px solid #eee4db;
+  border-radius: 10px;
+  background: #faf7f2;
+  display: grid;
+  gap: 8px;
+}
+
+.rotulo-mini {
+  font-size: 11px;
+  font-weight: 700;
+  color: #62463d;
+}
+
+.vazio-mini {
+  font-size: 11px;
+  color: #827770;
+}
+
+.chips-condicoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.chip-condicao {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  border-radius: 7px;
+  background: #fff0d9;
+  color: #7e4b18;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.remover-cond {
+  background: none;
+  border: 0;
+  color: inherit;
+  font-weight: 800;
+  cursor: pointer;
+  line-height: 1;
+  padding: 0 2px;
+}
+
+.adicionar-condicao {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.adicionar-condicao select {
+  flex: 1 1 200px;
+  height: 34px;
+  border: 1px solid #dfd0c4;
+  border-radius: 8px;
+  background: #fffdfc;
+  padding: 0 10px;
+  font-size: 11.5px;
+  color: #514843;
+}
+
+.lista-ocorrencias {
+  display: grid;
+  gap: 8px;
+}
+
+.ocorrencia {
+  padding: 11px 12px;
+  border-radius: 10px;
+  border: 1px solid #eee4db;
+  background: #fffdfc;
+  display: grid;
+  gap: 5px;
+  font-size: 12px;
+}
+
+.ocorrencia.bloqueante {
+  border-color: #f0b9be;
+  background: #fff6f7;
+}
+
+.ocorrencia.alerta {
+  border-color: #f1ce98;
+  background: #fff8eb;
+}
+
+.ocorrencia.resolvida {
+  border-color: #cde3d1;
+  background: #f4faf5;
+}
+
+.ocorrencia-topo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.badge-sev {
+  padding: 3px 7px;
+  border-radius: 6px;
+  font-size: 10px;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+
+.badge-sev.bloqueante {
+  background: #f7d7da;
+  color: #8f252b;
+}
+
+.badge-sev.alerta {
+  background: #ffeed6;
+  color: #89511a;
+}
+
+.badge-sev.resolvida {
+  background: #e0eee2;
+  color: #2d6a4f;
+}
+
+.ocorrencia-motivo {
+  color: #403533;
+  line-height: 1.45;
+}
+
+.ocorrencia-orientacao {
+  color: #6f655f;
+  font-size: 11px;
+}
+
+.parecer-registrado {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 6px;
+  border-top: 1px dashed #cde3d1;
+  font-size: 11px;
+  color: #2d6a4f;
+}
+
+.meta-parecer {
+  color: #5c7c68;
+}
+
+.acoes-ocorrencia {
+  display: grid;
+  gap: 6px;
+  padding-top: 4px;
+}
+
+.acoes-ocorrencia input {
+  height: 34px;
+  border: 1px solid #dfd0c4;
+  border-radius: 8px;
+  background: #fff;
+  padding: 0 10px;
+  font-size: 12px;
+  color: #403533;
+}
+
+.acoes-parecer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.btn-mini {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 5px 10px;
+  border: 1px solid var(--color-paper-primary);
+  border-radius: 8px;
+  background: #fffdfc;
+  color: var(--color-paper-primary);
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.btn-mini:hover:not(:disabled) {
+  background: #f7e8df;
+}
+
+.btn-mini:disabled {
+  opacity: .5;
+  cursor: default;
+}
+
+.btn-mini.primario {
+  background: var(--color-paper-primary);
+  color: #fff;
+}
+
+.btn-mini.primario:hover:not(:disabled) {
+  background: var(--color-paper-primary-hover);
+}
+
+.btn-link {
+  background: none;
+  border: 0;
+  color: var(--color-paper-primary);
+  font-size: 11px;
+  font-weight: 700;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.alerta-inline {
+  padding: 9px 11px;
+  border-radius: 8px;
+  font-size: 11.5px;
+}
+
+.alerta-inline.ok {
+  background: #eaf5ec;
+  color: #2d6a4f;
+  border: 1px solid #d5e6d8;
+}
+
+.alerta-inline.aviso {
+  background: #fff2dd;
+  color: #805724;
+  border: 1px solid #f1ce98;
+}
+
+.alerta-inline.erro {
+  background: #fce8ea;
+  color: #8f252b;
+  border: 1px solid #f0b9be;
+}
 </style>

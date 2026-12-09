@@ -9,7 +9,10 @@ import {
 } from '../src/services/gestaoVagasService.ts';
 import { regrasIncompatibilidadeIniciais } from '../src/data/gestaoVagas.ts';
 import { useFilasStore } from '../src/stores/filas.ts';
-import { useGestaoVagasStore } from '../src/stores/gestaoVagas.ts';
+import {
+  useGestaoVagasStore,
+  criarStoreGestaoVagas,
+} from '../src/stores/gestaoVagas.ts';
 
 function criarPiniaAtivo() {
   const pinia = createPinia();
@@ -234,4 +237,138 @@ test('desativar ou cadastrar nova regra de incompatibilidade altera imediatament
   // Desativar a regra remove o bloqueio
   gestao.alternarRegra(nova.id);
   assert.equal(gestao.analisarSolicitacao(item201, filas.espera).bloqueantesPendentes, 0);
+});
+
+test('isola condições, pareceres e reservas de protocolos entre setores', () => {
+  const pinia = criarPiniaAtivo();
+
+  const gestaoA = useGestaoVagasStore(pinia);
+
+  const useGestaoB = criarStoreGestaoVagas(
+    'gestaoVagas:teste-setor-b',
+    false
+  );
+
+  const gestaoB = useGestaoB(pinia);
+
+  const protocolo = 'teste-isolamento';
+  const regra = 'reg-tc-alergia-contraste';
+
+  // O segundo setor não herda as grades demonstrativas.
+  assert.equal(gestaoB.grades.length, 0);
+
+  // Registra uma condição apenas no setor A.
+  gestaoA.adicionarCondicaoProtocolo(
+    protocolo,
+    'Alergia a contraste iodado'
+  );
+
+  assert.equal(gestaoA.condicoesDoProtocolo(protocolo).length, 1);
+  assert.equal(gestaoB.condicoesDoProtocolo(protocolo).length, 0);
+
+  // Registra um parecer fictício apenas no setor B.
+  const parecer = gestaoB.resolverIncompatibilidade(
+    protocolo,
+    regra,
+    'Parecer fictício para teste de isolamento.'
+  );
+
+  assert.equal(parecer.ok, true);
+
+  const chave = `${protocolo}:${regra}`;
+
+  assert.ok(gestaoB.resolucoes[chave]);
+  assert.equal(gestaoA.resolucoes[chave], undefined);
+
+  // Cria uma grade independente no setor B.
+  const novaGrade = gestaoB.adicionarGrade({
+    exame: 'Tomografia',
+    equipamento: 'Sala fictícia do setor B',
+    turno: 'Integral',
+    capacidadeBase: 2,
+    aceitaContraste: true,
+    suporteSedacao: false,
+  });
+
+  assert.equal(novaGrade.ok, true);
+
+  // Reserva vagas para um mesmo ID em setores diferentes.
+  const reservaA = gestaoA.consumirVagaParaProtocolo(
+    protocolo,
+    'Tomografia'
+  );
+
+  const reservaB = gestaoB.consumirVagaParaProtocolo(
+    protocolo,
+    'Tomografia'
+  );
+
+  assert.equal(reservaA.ok, true);
+  assert.equal(reservaB.ok, true);
+
+  // Libera somente a reserva do setor B.
+  assert.equal(gestaoB.liberarVagaDoProtocolo(protocolo), true);
+
+  assert.equal(
+    gestaoB.alocacoesPorProtocolo[protocolo],
+    undefined
+  );
+
+  // A reserva do setor A deve continuar existindo.
+  assert.equal(
+    gestaoA.alocacoesPorProtocolo[protocolo],
+    reservaA.gradeId
+  );
+
+  const gradeA = gestaoA.gradesCalculadas.find(
+    g => g.id === reservaA.gradeId
+  );
+
+  assert.ok(gradeA);
+  assert.equal(gradeA.vagasDisponiveis, reservaA.vagasRestantes);
+});
+
+test('valida alterações no limite de ocupação e registra o responsável', () => {
+  criarPiniaAtivo();
+
+  const gestao = useGestaoVagasStore();
+  const anterior = gestao.parametros.alertaOcupacaoCriticaPct;
+
+  // Rejeita valores inválidos.
+  for (const limite of [49, 101, 80.5, NaN]) {
+    const resultado = gestao.atualizarLimiteOcupacao(limite);
+
+    assert.equal(resultado.ok, false);
+
+    assert.equal(
+      gestao.parametros.alertaOcupacaoCriticaPct,
+      anterior
+    );
+  }
+
+  // Aceita um novo valor válido.
+  const novoLimite = anterior === 90 ? 95 : 90;
+
+  const resultado = gestao.atualizarLimiteOcupacao(
+    novoLimite,
+    'coordenadora-teste'
+  );
+
+  assert.equal(resultado.ok, true);
+
+  assert.equal(
+    gestao.parametros.alertaOcupacaoCriticaPct,
+    novoLimite
+  );
+
+  // Confere o registro da movimentação.
+  assert.equal(
+    gestao.movimentacoes[0].responsavel,
+    'coordenadora-teste'
+  );
+
+  assert.equal(
+    gestao.movimentacoes[0].acao,
+    'Parâmetro de ocupação atualizado'
+  );
 });

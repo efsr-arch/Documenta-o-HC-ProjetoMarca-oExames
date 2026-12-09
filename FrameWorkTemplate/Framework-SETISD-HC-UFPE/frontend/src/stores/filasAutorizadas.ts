@@ -150,6 +150,38 @@ export const useFilasAutorizadas = defineStore('filasAutorizadas', () => {
     );
   }
 
+  function atualizarLimiteOcupacao(
+    limite: number,
+  ): { ok: boolean; erro?: string } {
+    const sessao = auth.sessaoSigex;
+
+    if (
+      !sessao?.setorId ||
+      !auth.pode('coordenacao.acessar', {
+        setorId: sessao.setorId,
+      })
+    ) {
+      return {
+        ok: false,
+        erro: 'Sua sessão não pode alterar parâmetros deste setor.',
+      };
+    }
+
+    const obterGestao = gestaoPorSetor.get(sessao.setorId);
+
+    if (!obterGestao) {
+      return {
+        ok: false,
+        erro: 'Gestão de vagas do setor não encontrada.',
+      };
+    }
+
+    return obterGestao().atualizarLimiteOcupacao(
+      limite,
+      sessao.identidadeId,
+    );
+  }
+
   /** Apresenta a prévia ao perfil com permissão de importação. */
   function previsualizarImportacao(conteudo: string, arquivo: string): void {
     const filas = obterFilas('solicitacao.importar');
@@ -189,6 +221,7 @@ export const useFilasAutorizadas = defineStore('filasAutorizadas', () => {
     encaminhar,
     encaminharComGestao,
     devolverParaEspera,
+    atualizarLimiteOcupacao,
     previsualizarImportacao,
     cancelarImportacao,
     confirmarImportacao,

@@ -252,7 +252,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref, watch } from 'vue';
+import { computed, reactive, ref, watch } from 'vue';
 import { useRoute, useRouter, RouterLink } from 'vue-router';
 import {
   CheckBadgeIcon,
@@ -276,11 +276,10 @@ import {
 import { nomesExames, type SolicitacaoFila } from '../types/solicitacao';
 import { useToast } from 'vue-toastification';
 import Modal from '../components/Modal.vue';
-import { useGestaoVagasStore } from '../stores/gestaoVagas';
 import { useAuthStore } from '../stores/auth';
 
 const filas = useFilasAutorizadas();
-const gestao = useGestaoVagasStore();
+const gestao = computed(() => filas.gestaoVagas);
 const auth = useAuthStore();
 const toast = useToast();
 const route = useRoute();
@@ -355,14 +354,14 @@ const podeDevolver = computed(() =>
 );
 const todasSolicitacoes = computed(() => [...filas.espera, ...filas.marcacao]);
 const analiseSelecionada = computed(() =>
-  selecionada.value ? gestao.analisarSolicitacao(selecionada.value, todasSolicitacoes.value) : null,
+  selecionada.value ? gestao.value.analisarSolicitacao(selecionada.value, todasSolicitacoes.value) : null,
 );
 
 const modalDevolucaoAberto = ref(false);
 const motivoDevolucao = ref('Sem vaga disponível no AGHUx');
 
 function resumoIncompatibilidadeItem(item: SolicitacaoFila): { tipo: string; texto: string } | null {
-  const analise = gestao.analisarSolicitacao(item, todasSolicitacoes.value);
+  const analise = gestao.value.analisarSolicitacao(item, todasSolicitacoes.value);
   if (analise.bloqueantesPendentes > 0) return { tipo: 'bloqueante', texto: `${analise.bloqueantesPendentes} bloqueante` };
   if (analise.alertasPendentes > 0) return { tipo: 'alerta', texto: `${analise.alertasPendentes} alerta` };
   return null;
@@ -439,16 +438,35 @@ function limparFiltros(): void {
   });
 }
 
-onMounted(async () => {
-  try {
-    acompanhamentosSalvos.value =
-      await acompanhamentoService.listar();
+let versaoConsulta = 0;
 
-    acompanhamentosCarregados.value = true;
-  } catch {
+watch(
+  () => auth.sessaoSigex,
+  async () => {
+    const versaoAtual = ++versaoConsulta;
+
+    modalDevolucaoAberto.value = false;
+    selecionadaId.value = null;
+    acompanhamentosSalvos.value = [];
     acompanhamentosCarregados.value = false;
-  }
-});
+
+    if (!auth.pode('solicitacao.ler')) return;
+
+    try {
+      const registros = await acompanhamentoService.listar();
+
+      if (versaoAtual !== versaoConsulta) return;
+
+      acompanhamentosSalvos.value = registros;
+      acompanhamentosCarregados.value = true;
+    } catch {
+      if (versaoAtual !== versaoConsulta) return;
+
+      acompanhamentosCarregados.value = false;
+    }
+  },
+  { immediate: true, flush: 'sync' },
+);
 
 watch(filtros, () => {
   pagina.value = 1;

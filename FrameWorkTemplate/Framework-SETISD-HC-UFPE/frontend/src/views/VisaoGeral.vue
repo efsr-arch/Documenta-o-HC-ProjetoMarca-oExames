@@ -153,12 +153,11 @@ import { useVisaoGeralStore } from '../stores/visaoGeral';
 
 import { useFilasAutorizadas } from '../stores/filasAutorizadas';
 import { resumirFilasNoIntervalo } from '../services/visaoGeralService';
-import { useGestaoVagasStore } from '../stores/gestaoVagas';
 
 const filtros = reactive({ dataInicial: '', dataFinal: '' });
 const filas = useFilasAutorizadas();
 const auth = useAuthStore();
-const gestao = useGestaoVagasStore();
+const gestao = computed(() => filas.gestaoVagas);
 const visaoGeralStore = useVisaoGeralStore();
 
 const resumoIncompatibilidades = computed(() => {
@@ -167,7 +166,7 @@ const resumoIncompatibilidades = computed(() => {
   let bloqueantes = 0;
   let alertas = 0;
   for (const item of filas.espera) {
-    const analise = gestao.analisarSolicitacao(item, todas);
+    const analise = gestao.value.analisarSolicitacao(item, todas);
     if (analise.bloqueantesPendentes > 0 || analise.alertasPendentes > 0) total += 1;
     if (analise.bloqueantesPendentes > 0) bloqueantes += 1;
     else if (analise.alertasPendentes > 0) alertas += 1;
