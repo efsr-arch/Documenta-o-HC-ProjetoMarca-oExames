@@ -18,9 +18,8 @@ load_dotenv()
 # access to the values within the .ini file in use.
 config = context.config
 
-# Interpret the config file for Python logging.
-# This line sets up loggers basically.
-if config.config_file_name is not None:
+# Interpret the config file for Python logging (apenas na CLI; no app preserva o logging existente).
+if config.config_file_name is not None and "dsn" not in config.attributes:
     fileConfig(config.config_file_name)
 
 # add your model's MetaData object here
@@ -29,6 +28,10 @@ from src.resources.database import Base
 import src.models.refresh_token  # noqa: F401
 import src.models.audit_log  # noqa: F401
 import src.models.acompanhamento  # noqa: F401
+import src.models.acesso  # noqa: F401
+import src.models.fila  # noqa: F401
+import src.models.configuracao  # noqa: F401
+from src.config import app_db_dsn
 target_metadata = Base.metadata
 
 # other values from the config, defined by the needs of env.py,
@@ -36,10 +39,8 @@ target_metadata = Base.metadata
 # my_important_option = config.get_main_option("my_important_option")
 # ... etc.
 
-# Get the SQLite DSN from environment variables
-sqlite_dsn = os.getenv("SQLITE_DSN")
-if not sqlite_dsn:
-    raise ValueError("SQLITE_DSN not found in environment variables.")
+# DSN: informado pelo app (attributes) ou resolvido do ambiente (SQLITE_DSN > APP_DB_URL > padrão).
+sqlite_dsn = config.attributes.get("dsn") or app_db_dsn()
 
 # Set the sqlalchemy.url in the config to the SQLite DSN
 config.set_main_option("sqlalchemy.url", sqlite_dsn)
@@ -71,7 +72,8 @@ def run_migrations_offline() -> None:
 
 def do_run_migrations(connection):
     context.configure(
-        connection=connection, target_metadata=target_metadata
+        connection=connection, target_metadata=target_metadata,
+        compare_type=True, render_as_batch=connection.dialect.name == "sqlite",
     )
 
     with context.begin_transaction():

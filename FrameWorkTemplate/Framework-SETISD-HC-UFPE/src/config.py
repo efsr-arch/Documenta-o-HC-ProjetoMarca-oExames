@@ -40,6 +40,7 @@ class Settings:
     JWT_SECRET: str = os.getenv("JWT_SECRET", "super-secret-key-change-in-production")
     JWT_EXP_HOURS: int = int(os.getenv("JWT_EXP_HOURS", "24"))
     REFRESH_TOKEN_EXP_DAYS: int = int(os.getenv("REFRESH_TOKEN_EXP_DAYS", "30"))
+    SEED_DEMO: bool = os.getenv("SEED_DEMO", "0").strip().lower() in ("1", "true", "yes")
     SIGEX_DEMO_PROXY_TOKEN: str = os.getenv("SIGEX_DEMO_PROXY_TOKEN", "") if ENV == "development" else ""
 
     @classmethod
@@ -57,6 +58,13 @@ class Settings:
                     "O sistema está operando no modo Mock de desenvolvimento."
                 )
         logger.info(f"Configurações carregadas com sucesso. Ambiente: '{cls.ENV.upper()}'")
+
+
+def app_db_dsn() -> str:
+    """DSN do banco da aplicação, lido do ambiente a cada chamada (valores vazios são ignorados)."""
+    return (
+        os.getenv("SQLITE_DSN") or os.getenv("APP_DB_URL") or "sqlite+aiosqlite:///data/app.db"
+    )
 
 
 # Instância global de configurações

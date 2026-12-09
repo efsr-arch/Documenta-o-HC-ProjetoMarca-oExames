@@ -133,7 +133,7 @@ if [[ $mode == demo ]]; then
     printf 'codigo,nome\n' > "$demo_dir/pacientes.csv"
     export VITE_SIGEX_DEMO=1 SIGEX_DEV_ENV_DIR="$demo_dir/vite"
     export PYTHON_DOTENV_DISABLED=1 ENV=development NODE_ENV=development
-    export APP_DB_URL="sqlite+aiosqlite:///$demo_dir/app.db" SQLITE_DSN=
+    export APP_DB_URL="sqlite+aiosqlite:///$demo_dir/app.db" SQLITE_DSN= SEED_DEMO=1
     export PACIENTE_PROVIDER_TYPE=CSV PACIENTE_CSV_PATH="$demo_dir/pacientes.csv"
     export POSTGRES_DSN= ORACLE_DSN= AD_URL= AD_BASEDN= AD_BIND_USER= AD_BIND_PASSWORD=
     export ALLOWED_ORIGINS="$frontend" LOG_LEVEL=info JWT_EXP_HOURS=24 REFRESH_TOKEN_EXP_DAYS=30
