@@ -15,6 +15,7 @@ import Card from '../components/Card.vue';
 import { dadosIniciaisDemo } from '../data/acessoSigexDemo';
 import { useAuthStore } from '../stores/auth';
 import { useFilasAutorizadas } from '../stores/filasAutorizadas';
+import { filaService } from '../services/filaService';
 
 const filas = useFilasAutorizadas();
 const auth = useAuthStore();
@@ -52,12 +53,44 @@ async function selecionarCsv(evento: Event): Promise<void> {
   }
 }
 
-function confirmarLote(): void {
-  const inseridas = filas.confirmarImportacao();
-  mensagemImportacao.value = inseridas + (inseridas === 1
-    ? ' solicitação inserida na Fila de Marcação.'
-    : ' solicitações inseridas na Fila de Marcação.');
-  mostrarLotes.value = true;
+async function confirmarLote(): Promise<void> {
+  try {
+    const pendente = previa.value;
+    if (auth.sessaoSigex?.modo === 'institucional' && pendente) {
+      const payload = {
+        arquivo: pendente.arquivo,
+        hash_conteudo: pendente.hash,
+        total_linhas: pendente.totalLinhas,
+        grupos: pendente.grupos.map((g: any) => ({
+          codigo: g.codigo,
+          motivos: g.motivos,
+          linhas: g.linhas.map((l: any) => ({
+            linha: l.linha,
+            prontuario: l.prontuario ?? null,
+            paciente: l.paciente,
+            data_original: l.dataOriginal ?? '',
+            data_iso: l.dataIso ?? null,
+            unidade: l.unidade ?? l.clinica ?? null,
+            exame: { linha: l.exame.linha, codigo: l.exame.codigo, nome: l.exame.nome, contexto_preparo: l.exame.contextoPreparo ?? null },
+            solicitante_codigo: l.solicitanteCodigo ?? null,
+            solicitante_nome: l.solicitanteNome ?? null,
+            motivos: l.motivos,
+          }))
+        })),
+      };
+      const r = await filaService.confirmarImportacao(payload);
+      filas.cancelarImportacao();
+      mensagemImportacao.value = (r.criadas ?? 0) + ((r.criadas ?? 0) === 1 ? ' solicitação inserida na Fila de Marcação.' : ' solicitações inseridas na Fila de Marcação.');
+      if ((r.pendencias_criadas ?? 0) > 0) mensagemImportacao.value +=   pendência(s) registrada(s).;
+      mostrarLotes.value = true;
+      return;
+    }
+    const inseridas = filas.confirmarImportacao();
+    mensagemImportacao.value = inseridas + (inseridas === 1 ? ' solicitação inserida na Fila de Marcação.' : ' solicitações inseridas na Fila de Marcação.');
+    mostrarLotes.value = true;
+  } catch (erro) {
+    erroImportacao.value = erro instanceof Error ? erro.message : 'Não foi possível confirmar a importação.';
+  }
 }
 
 const filtros = reactive({ dataInicial: '', dataFinal: '' });
