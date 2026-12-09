@@ -1,4 +1,4 @@
-import os
+﻿import os
 import jwt
 from ldap3 import Server, Connection, ALL, SUBTREE, SIMPLE
 import re
@@ -38,6 +38,8 @@ class MockAuthProvider(AuthProviderInterface):
     """Provedor de autenticação mock para desenvolvimento offline."""
     def authenticate_user(self, username, password) -> dict:
         print("--- Using Mock Authentication ---")
+        if os.getenv("ENV", "development").lower() == "production":
+            raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="Autenticação indisponível.")
         if username == "admin" and password == "admin":
             print(f"Authentication successful for mock user: {username}")
             # O nome do grupo que o frontend usa para identificar administradores
@@ -57,6 +59,8 @@ class MockAuthProvider(AuthProviderInterface):
 
     def search_user(self, username: str) -> dict:
         """Busca simulada de usuário no AD para desenvolvimento/teste."""
+        if os.getenv("ENV", "development").lower() == "production":
+            raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="Busca indisponível.")
         clean_username = username.strip().lower()
         mock_users = {
             "admin": {
@@ -73,41 +77,6 @@ class MockAuthProvider(AuthProviderInterface):
                 "email": "joao.silva@ebserh.gov.br",
                 "department": "UTI Adulto / HC-UFPE"
             },
-            "maria.souza": {
-                "exists": True,
-                "username": "maria.souza",
-                "displayName": "Maria Souza",
-                "email": "maria.souza@ebserh.gov.br",
-                "department": "Bloco Cirúrgico / HC-UFPE"
-            },
-            "gestor.unidade": {
-                "exists": True,
-                "username": "gestor.unidade",
-                "displayName": "Gestor da Unidade",
-                "email": "gestor.unidade@ebserh.gov.br",
-                "department": "Diretoria de Enfermagem / HC-UFPE"
-            },
-            "medico.exemplo": {
-                "exists": True,
-                "username": "medico.exemplo",
-                "displayName": "Médico do Setor",
-                "email": "medico.exemplo@ebserh.gov.br",
-                "department": "Clínica Médica / HC-UFPE"
-            },
-            "enfermeiro.exemplo": {
-                "exists": True,
-                "username": "enfermeiro.exemplo",
-                "displayName": "Enfermeiro do Setor",
-                "email": "enfermeiro.exemplo@ebserh.gov.br",
-                "department": "UTI Neonatal / HC-UFPE"
-            },
-            "farmaceutico.exemplo": {
-                "exists": True,
-                "username": "farmaceutico.exemplo",
-                "displayName": "Farmacêutico do Setor",
-                "email": "farmaceutico.exemplo@ebserh.gov.br",
-                "department": "Farmácia Hospitalar / HC-UFPE"
-            }
         }
 
         if clean_username in mock_users:
@@ -316,6 +285,11 @@ class AuthHandler:
 
     async def invalidate_refresh_token(self, refresh_token: str, db: AsyncSession):
         stmt = delete(RefreshToken).where(RefreshToken.token == refresh_token)
+        await db.execute(stmt)
+        await db.commit()
+
+    async def invalidate_user_refresh_tokens(self, user_id: str, db: AsyncSession):
+        stmt = delete(RefreshToken).where(RefreshToken.user_id == user_id)
         await db.execute(stmt)
         await db.commit()
 
