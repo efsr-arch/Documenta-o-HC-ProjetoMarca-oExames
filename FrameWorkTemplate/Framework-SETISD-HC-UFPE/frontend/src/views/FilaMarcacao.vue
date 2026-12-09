@@ -86,7 +86,15 @@
                 <span class="situacao" :class="classeSituacao(item.situacao)">
                   {{ item.situacao }}
                 </span>
-              </td>
+
+                <span
+                  v-if="resumoIncompatibilidadeItem(item)"
+                  class="badge-incomp"
+                  :class="resumoIncompatibilidadeItem(item)!.tipo"
+                >
+                  {{ resumoIncompatibilidadeItem(item)!.texto }}
+                </span>
+            </td>
               <td>{{ item.responsavel }}</td>
               <td>
                 <IndicadorPrioridade
@@ -104,6 +112,13 @@
                 >
                   Acompanhar
                 </RouterLink>
+                <button
+                  type="button"
+                  class="acao ml-2"
+                  @click="abrirModalDevolucao(item)"
+                >
+                  Vagas e incompatibilidades
+              </button>
               </td>
             </tr>
             <tr v-if="!filtradas.length">
@@ -125,15 +140,119 @@
       </div>
     </Card>
 
-    <footer>
-      SIGEx-HC · Importações disponíveis nesta sessão
-      <span>Critérios clínicos sujeitos à validação do HC-UFPE</span>
-    </footer>
+  
+      <Modal
+  :show="modalDevolucaoAberto"
+  @close="modalDevolucaoAberto = false"
+>
+  <template #header>
+    Vagas e incompatibilidades
+  </template>
+
+  <div v-if="selecionada && analiseSelecionada" class="space-y-3 text-sm">
+    <p>
+      <strong>{{ selecionada.paciente }}</strong>
+      — {{ selecionada.exame }}
+    </p>
+
+    <div>
+      <p class="font-bold">Disponibilidade da grade</p>
+
+      <span
+        class="badge-incomp"
+        :class="analiseSelecionada.disponibilidade.temVaga ? 'ok' : 'bloqueante'"
+      >
+        {{
+          analiseSelecionada.disponibilidade.temVaga
+            ? analiseSelecionada.disponibilidade.vagasDisponiveis + ' vaga(s) livre(s)'
+            : analiseSelecionada.disponibilidade.statusVaga
+        }}
+      </span>
+    </div>
+
+    <div v-if="analiseSelecionada.incompatibilidades.length" class="space-y-2">
+      <div
+        v-for="occ in analiseSelecionada.incompatibilidades"
+        :key="occ.regraId"
+        class="rounded-lg border p-2.5"
+      >
+        <p class="font-bold">
+          {{ occ.titulo }}
+          ({{ occ.resolvida ? 'Liberada' : occ.severidade }})
+        </p>
+
+        <p>{{ occ.motivo }}</p>
+      </div>
+    </div>
+
+    <p v-else>
+      Nenhuma incompatibilidade identificada.
+    </p>
+
+    <RouterLink to="/fila-espera" class="acao">
+      Gerenciar vagas e regras
+    </RouterLink>
+
+    <template v-if="podeDevolver">
+      <div>
+        <label
+          class="block text-xs font-bold mb-1"
+          for="motivo-devolucao"
+        >
+          Motivo da devolução
+        </label>
+
+        <select
+          id="motivo-devolucao"
+          v-model="motivoDevolucao"
+          class="campo-modal"
+        >
+          <option>Sem vaga disponível no AGHUx</option>
+          <option>Incompatibilidade clínica ou de preparo identificada</option>
+          <option>Grade bloqueada / manutenção de equipamento</option>
+          <option>Aguardando contato / ajuste com paciente</option>
+        </select>
+      </div>
+
+      <p>
+        A devolução liberará a vaga reservada,
+        caso exista uma reserva nesta sessão.
+      </p>
+    </template>
+
+    <p v-else>
+      A devolução local não está disponível para esta
+      solicitação sem a confirmação do estado do acompanhamento.
+    </p>
+  </div>
+
+  <template #footer>
+    <button
+      type="button"
+      class="acao"
+      @click="modalDevolucaoAberto = false"
+    >
+      Fechar
+    </button>
+
+    <button
+      v-if="podeDevolver"
+      type="button"
+      class="acao primaria"
+      @click="confirmarDevolucao"
+    >
+      Devolver à Fila de Espera
+    </button>
+  </template>
+</Modal>
+ 
+
+    <footer> SIGEx-HC · Importações disponíveis nesta sessão <span>Critérios clínicos sujeitos à validação do HC-UFPE</span></footer>
   </section>
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref, watch } from 'vue';
+import { computed, reactive, ref, watch } from 'vue';
 import { useRoute, useRouter, RouterLink } from 'vue-router';
 import {
   CheckBadgeIcon,
@@ -155,8 +274,14 @@ import {
   type AcompanhamentoResumo,
 } from '../types/acompanhamento';
 import { nomesExames, type SolicitacaoFila } from '../types/solicitacao';
+import { useToast } from 'vue-toastification';
+import Modal from '../components/Modal.vue';
+import { useAuthStore } from '../stores/auth';
 
 const filas = useFilasAutorizadas();
+const gestao = computed(() => filas.gestaoVagas);
+const auth = useAuthStore();
+const toast = useToast();
 const route = useRoute();
 const router = useRouter();
 
@@ -212,6 +337,66 @@ const itensPagina = computed(() =>
 );
 const inicio = computed(() => (filtradas.value.length ? (pagina.value - 1) * tamanhoPagina + 1 : 0));
 const fim = computed(() => Math.min(pagina.value * tamanhoPagina, filtradas.value.length));
+const selecionadaId = ref<string | null>(null);
+
+const selecionada = computed(() =>
+  solicitacoesComStatus.value.find(
+    item => item.id === selecionadaId.value
+  )
+);
+const acompanhamentosCarregados = ref(false);
+
+const podeDevolver = computed(() =>
+  auth.pode('fila.operar') &&
+  acompanhamentosCarregados.value &&
+  !!selecionada.value &&
+  !mapaStatusPersistido.value.has(selecionada.value.id)
+);
+const todasSolicitacoes = computed(() => [...filas.espera, ...filas.marcacao]);
+const analiseSelecionada = computed(() =>
+  selecionada.value ? gestao.value.analisarSolicitacao(selecionada.value, todasSolicitacoes.value) : null,
+);
+
+const modalDevolucaoAberto = ref(false);
+const motivoDevolucao = ref('Sem vaga disponível no AGHUx');
+
+function resumoIncompatibilidadeItem(item: SolicitacaoFila): { tipo: string; texto: string } | null {
+  const analise = gestao.value.analisarSolicitacao(item, todasSolicitacoes.value);
+  if (analise.bloqueantesPendentes > 0) return { tipo: 'bloqueante', texto: `${analise.bloqueantesPendentes} bloqueante` };
+  if (analise.alertasPendentes > 0) return { tipo: 'alerta', texto: `${analise.alertasPendentes} alerta` };
+  return null;
+}
+
+function abrirModalDevolucao(item: SolicitacaoFila): void {
+  selecionadaId.value = item.id;
+  motivoDevolucao.value = 'Sem vaga disponível no AGHUx';
+  modalDevolucaoAberto.value = true;
+}
+
+function confirmarDevolucao(): void {
+  if (!selecionada.value || !podeDevolver.value) return;
+
+  const res = filas.devolverParaEspera(
+    selecionada.value.id,
+    motivoDevolucao.value
+  );
+
+  if (!res.ok) {
+    toast.error(
+      res.erro ?? 'Não foi possível devolver a solicitação.'
+    );
+    return;
+  }
+
+  modalDevolucaoAberto.value = false;
+  selecionadaId.value = null;
+
+  toast.success(
+    res.vagaLiberada
+      ? 'Solicitação devolvida à Fila de Espera e 1 vaga liberada na grade.'
+      : 'Solicitação devolvida à Fila de Espera.'
+  );
+}
 
 const indicadores = computed(() => [
   {
@@ -253,13 +438,35 @@ function limparFiltros(): void {
   });
 }
 
-onMounted(async () => {
-  try {
-    acompanhamentosSalvos.value = await acompanhamentoService.listar();
-  } catch {
-    // Mantém dados da sessão caso a API não esteja disponível no ambiente de prévia
-  }
-});
+let versaoConsulta = 0;
+
+watch(
+  () => auth.sessaoSigex,
+  async () => {
+    const versaoAtual = ++versaoConsulta;
+
+    modalDevolucaoAberto.value = false;
+    selecionadaId.value = null;
+    acompanhamentosSalvos.value = [];
+    acompanhamentosCarregados.value = false;
+
+    if (!auth.pode('solicitacao.ler')) return;
+
+    try {
+      const registros = await acompanhamentoService.listar();
+
+      if (versaoAtual !== versaoConsulta) return;
+
+      acompanhamentosSalvos.value = registros;
+      acompanhamentosCarregados.value = true;
+    } catch {
+      if (versaoAtual !== versaoConsulta) return;
+
+      acompanhamentosCarregados.value = false;
+    }
+  },
+  { immediate: true, flush: 'sync' },
+);
 
 watch(filtros, () => {
   pagina.value = 1;
@@ -312,4 +519,11 @@ tbody tr:hover { background: #fcf7f0; }
 .vazio { text-align: center; padding: 50px 16px; white-space: normal; }
 .vazio p { margin-top: 8px; color: #8a817c; }
 footer { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; font-size: 11px; color: #938780; }
+.acao.primaria { background: #8f252b; border-color: #8f252b; color: #fff; }
+.acao.primaria:hover { background: #741e23; }
+.badge-incomp { display: inline-block; margin-left: 6px; padding: 3px 7px; border-radius: 6px; font-size: 10px; font-weight: 800; }
+.badge-incomp.bloqueante { background: #fce8ea; color: #9f222d; }
+.badge-incomp.alerta { background: #ffeed6; color: #89511a; }
+.badge-incomp.ok { background: #e0eee2; color: #2d6a4f; }
+.campo-modal { width: 100%; height: 40px; border: 1px solid #ded5ce; border-radius: 8px; background: #fff; padding: 0 12px; font-size: 12.5px; color: #514843; }
 </style>
