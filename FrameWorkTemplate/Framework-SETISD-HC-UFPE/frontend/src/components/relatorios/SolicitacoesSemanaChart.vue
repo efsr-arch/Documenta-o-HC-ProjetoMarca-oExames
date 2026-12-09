@@ -1,8 +1,8 @@
 <template>
   <section class="rounded-2xl border border-[#E9DCCB] bg-white p-5 shadow-paper sm:p-6">
     <header class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-      <h2 class="text-base font-bold text-paper-text">Solicitações por semana</h2>
-      <span class="text-xs text-[#8A817C]">Evolução simulada</span>
+      <h2 class="text-base font-bold text-paper-text">Solicitações por {{ unidade }}</h2>
+      <span class="text-xs text-[#8A817C]">Por data da solicitação</span>
     </header>
 
     <svg
@@ -23,7 +23,7 @@
           <title>{{ ponto.descricao }} · {{ ponto.solicitacoes }} solicitações</title>
         </circle>
         <text v-if="(ponto.semana - 1) % Math.ceil(pontos.length / 6) === 0" :x="ponto.x" y="162" text-anchor="middle" class="fill-[#776A63] text-[11px]">
-          Sem {{ ponto.semana }}
+          {{ ponto.descricao }}
         </text>
       </g>
     </svg>
@@ -36,7 +36,7 @@
 import { computed } from 'vue';
 import type { ResumoRelatorio } from '../../services/relatoriosService';
 
-const props = defineProps<{ semanas: ResumoRelatorio['porSemana'] }>();
+const props = withDefaults(defineProps<{ semanas: ResumoRelatorio['porSemana']; unidade?: string }>(), { unidade: 'semana' });
 
 const passo = computed(() => {
   const maior = Math.max(...props.semanas.map(({ solicitacoes }) => solicitacoes), 1);
@@ -55,7 +55,7 @@ const pontos = computed(() => props.semanas.map((semana, indice) => ({
   y: posicaoY(semana.solicitacoes),
 })));
 const linha = computed(() => pontos.value.map(({ x, y }) => `${x},${y}`).join(' '));
-const descricao = computed(() => `Solicitações por semana. ${props.semanas.map(
+const descricao = computed(() => `Solicitações por ${props.unidade}. ${props.semanas.map(
   ({ descricao, solicitacoes }) => `${descricao}: ${solicitacoes}`,
 ).join('. ')}.`);
 </script>
