@@ -132,6 +132,20 @@ class AcompanhamentoSqliteProvider(AcompanhamentoProviderInterface):
         result = await self.session.execute(stmt)
         return result.scalar_one_or_none()
 
+    async def buscar_por_item_solicitacao_id(self, item_solicitacao_id: int) -> Optional[AcompanhamentoExame]:
+        stmt = (
+            select(AcompanhamentoExame)
+            .where(AcompanhamentoExame.item_solicitacao_id == item_solicitacao_id, self._filtro_escopo())
+            .options(
+                selectinload(AcompanhamentoExame.agendamentos),
+                selectinload(AcompanhamentoExame.contatos),
+                selectinload(AcompanhamentoExame.eventos),
+            )
+            .execution_options(populate_existing=True)
+        )
+        result = await self.session.execute(stmt)
+        return result.scalar_one_or_none()
+
     async def criar_acompanhamento(self, registro: AcompanhamentoExame) -> AcompanhamentoExame:
         self.session.add(registro)
         await self.session.flush()
