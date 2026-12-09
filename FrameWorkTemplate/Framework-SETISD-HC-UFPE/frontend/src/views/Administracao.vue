@@ -148,6 +148,66 @@
         </div>
       </div>
 
+      <!-- Aba: Parâmetros de Vagas, Capacidade e Incompatibilidade -->
+      <div v-else-if="abaAtiva === 'parametros'" role="tabpanel" class="space-y-5 pt-1">
+        <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+          <div class="rounded-xl border border-[#e9dccb] bg-[#faf7f2] p-4 space-y-3">
+            <h2 class="text-sm font-extrabold text-[#3b1c1d]">Governança de Vagas e Capacidade</h2>
+            <div>
+              <label class="campo-rotulo" for="param-ocupacao">Limite de alerta de ocupação crítica (%)</label>
+              <input
+                id="param-ocupacao"
+                v-model.number="gestao.parametros.alertaOcupacaoCriticaPct"
+                class="campo"
+                type="number"
+                min="50"
+                max="100"
+              />
+            </div>
+            <div>
+              <label class="campo-rotulo" for="param-contraste">Intervalo padrão entre exames com contraste (dias)</label>
+              <input
+                id="param-contraste"
+                v-model.number="gestao.parametros.intervaloPadraoContrasteDias"
+                class="campo"
+                type="number"
+                min="0"
+                max="30"
+              />
+            </div>
+            <label class="flex items-center gap-2 text-xs font-semibold text-[#514843] cursor-pointer pt-1">
+              <input v-model="gestao.parametros.bloquearEncaminhamentoSemVaga" type="checkbox" />
+              Bloquear encaminhamento na Fila de Espera quando não houver vaga livre na grade
+            </label>
+            <label class="flex items-center gap-2 text-xs font-semibold text-[#514843] cursor-pointer">
+              <input v-model="gestao.parametros.exigirJustificativaAlerta" type="checkbox" />
+              Exigir justificativa clínica ao encaminhar com alerta de incompatibilidade
+            </label>
+          </div>
+
+          <div class="rounded-xl border border-[#e9dccb] bg-[#faf7f2] p-4 space-y-3 flex flex-col justify-between">
+            <div class="space-y-2">
+              <h2 class="text-sm font-extrabold text-[#3b1c1d]">Resumo Operacional Atual</h2>
+              <p class="text-xs text-[#6f655f] leading-relaxed">
+                Capacidade operacional configurada em <strong>{{ gestao.gradesCalculadas.length }}</strong> grades de exames,
+                somando <strong>{{ gestao.resumoCapacidade.totalCapacidade }}</strong> vagas
+                (<strong>{{ gestao.resumoCapacidade.totalDisponiveis }}</strong> livres · ocupação global de
+                <strong>{{ gestao.resumoCapacidade.taxaOcupacaoGlobal }}%</strong>).
+              </p>
+              <p class="text-xs text-[#6f655f] leading-relaxed">
+                Regras de incompatibilidade ativas:
+                <strong>{{ gestao.regras.filter(r => r.ativa).length }}</strong> de {{ gestao.regras.length }} cadastradas.
+              </p>
+            </div>
+            <div class="pt-2">
+              <router-link to="/fila-espera" class="btn-editar">
+                Gerenciar grades e incompatibilidades na Fila de Espera →
+              </router-link>
+            </div>
+          </div>
+        </div>
+      </div>
+
       <!-- Demais abas: conteúdo ainda não definido na referência visual -->
       <div v-else role="tabpanel" class="aba-vazia">
         <strong>{{ abaAtualLabel }}</strong>
@@ -218,6 +278,7 @@
 import { computed, reactive, ref } from 'vue';
 import { ChevronDownIcon, MagnifyingGlassIcon } from '@heroicons/vue/24/outline';
 import Modal from '../components/Modal.vue';
+import { useGestaoVagasStore } from '../stores/gestaoVagas';
 import {
   abasAdministracao,
   filtrarUsuarios,
@@ -232,6 +293,8 @@ import {
   type StatusUsuario,
   type UsuarioAdmin,
 } from '../data/administracao';
+
+const gestao = useGestaoVagasStore();
 
 const abaAtiva = ref<AbaAdministracao['id']>('usuarios');
 const abaAtualLabel = computed(
