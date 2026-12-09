@@ -1,16 +1,7 @@
 <template>
-  <div class="bg-white shadow-paper rounded-lg">
-    <div v-if="$slots.header" class="p-4">
-      <slot name="header"></slot>
-    </div>
-    <div class="p-6">
-      <slot></slot>
-    </div>
-    <div v-if="$slots.footer" class="p-4">
-      <slot name="footer"></slot>
-    </div>
+  <div class="sigex-card">
+    <div v-if="$slots.header" class="sigex-card-header"><slot name="header" /></div>
+    <div class="p-6"><slot /></div>
+    <div v-if="$slots.footer" class="sigex-card-footer"><slot name="footer" /></div>
   </div>
 </template>
-
-<script setup lang="ts">
-</script>

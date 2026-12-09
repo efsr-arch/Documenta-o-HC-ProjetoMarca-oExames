@@ -235,12 +235,7 @@ const indicadores = [
 </template>
 
 <style scoped>
-.painel {
-  border: 1px solid #e8d6c6;
-  border-radius: 15px;
-  background: #fdfbf8;
-  box-shadow: 0 5px 18px #643d240a;
-}
+.painel { border: 1px solid var(--sigex-border); border-radius: 16px; background: var(--sigex-surface); box-shadow: none; }
 
 .fontes :deep(.p-6) {
   padding: clamp(14px, 2vw, 21px);

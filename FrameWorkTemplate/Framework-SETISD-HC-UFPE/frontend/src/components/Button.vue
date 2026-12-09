@@ -2,10 +2,12 @@
   <button
     :class="[buttonClass, { 'cursor-not-allowed': loading }]"
     :disabled="loading || disabled"
-    class="flex items-center justify-center font-bold py-2 px-4 rounded focus:outline-none focus:shadow-outline transition duration-300 ease-in-out"
+    :aria-busy="loading || undefined"
+    class="sigex-button inline-flex items-center justify-center font-bold py-2 px-4 transition-colors duration-150"
   >
 
-    <span v-if="$slots.icon" class="mr-2">
+    <span v-if="loading" aria-hidden="true" class="h-4 w-4 animate-spin rounded-full border-2 border-current border-r-transparent"></span>
+    <span v-else-if="$slots.icon" aria-hidden="true">
       <slot name="icon"></slot>
     </span>
     <slot></slot>
@@ -38,13 +40,13 @@ const buttonClass = computed(() => {
     case 'primary':
       return 'bg-paper-primary hover:bg-paper-primary-hover text-white';
     case 'info':
-      return 'bg-paper-info hover:bg-paper-info-hover text-white';
+      return 'bg-[#e5edf7] hover:bg-[#d4e2f1] text-[#305875]';
     case 'success':
-      return 'bg-paper-success hover:bg-paper-success-hover text-white';
+      return 'bg-[#e1f1e7] hover:bg-[#c9e6d5] text-[#205337]';
     case 'warning':
-      return 'bg-paper-warning hover:bg-paper-warning-hover text-white';
+      return 'bg-[#fff0d9] hover:bg-[#f8e0b9] text-[#79501d]';
     case 'danger':
-      return 'bg-paper-danger hover:bg-paper-danger-hover text-white';
+      return 'bg-[#a52d32] hover:bg-[#842329] text-white';
     default:
       return 'bg-paper-default hover:bg-paper-default-hover text-white';
   }

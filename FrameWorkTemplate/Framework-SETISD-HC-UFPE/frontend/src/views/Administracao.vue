@@ -3,7 +3,6 @@
     <!-- Cabeçalho da Página -->
     <header class="flex flex-wrap items-end justify-between gap-4">
       <div>
-        <p class="eyebrow">SIGEX-HC / GESTÃO DE EXAMES</p>
         <h1>Administração</h1>
         <p class="subtitulo">Gestão de usuários, perfis e parâmetros do sistema.</p>
       </div>
@@ -363,12 +362,6 @@ function salvar() {
 }
 
 /* Tipografia */
-.eyebrow {
-  color: #8f252b;
-  font-size: 11px;
-  font-weight: 800;
-  letter-spacing: 0.12em;
-}
 
 h1 {
   font-size: clamp(25px, 3vw, 30px);
@@ -381,7 +374,7 @@ h1 {
 .subtitulo {
   margin-top: 6px;
   font-size: 13px;
-  color: #7d736d;
+  color: var(--sigex-muted);
 }
 
 /* Botão "+ Novo usuário" */
@@ -412,12 +405,7 @@ h1 {
 }
 
 /* Painéis */
-.painel {
-  border: 1px solid #e9dccb;
-  border-radius: 16px;
-  background: #fffdfb;
-  box-shadow: 0 4px 16px rgba(100, 61, 36, 0.04);
-}
+.painel { border: 1px solid var(--sigex-border); border-radius: 16px; background: var(--sigex-surface); box-shadow: none; }
 
 .painel-principal {
   padding: 21px 22px 20px;
@@ -439,7 +427,7 @@ h1 {
   margin: 0 5px 0 0;
   font-size: 12px;
   font-weight: 700;
-  color: #7d736d;
+  color: var(--sigex-muted);
   background: none;
   border: 0;
   cursor: pointer;
@@ -504,7 +492,7 @@ h1 {
 }
 
 .filtros input[type='search']::placeholder {
-  color: #8a817c;
+  color: var(--sigex-muted);
 }
 
 .filtro-select {
@@ -564,7 +552,7 @@ thead tr {
 th {
   padding: 12px;
   height: 36px;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
   color: #62463d;
 }
@@ -629,7 +617,7 @@ tbody tr:hover {
   border-radius: 8px;
   background-color: #ffffff;
   color: #8f252b;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 800;
   cursor: pointer;
   transition: all 0.15s ease;
@@ -656,7 +644,7 @@ tbody tr:hover {
 
 .estado-vazio p {
   margin-top: 6px;
-  color: #8a817c;
+  color: var(--sigex-muted);
 }
 
 /* Rodapé da tabela e paginação */
@@ -666,8 +654,8 @@ tbody tr:hover {
   align-items: center;
   gap: 16px;
   padding-top: 20px;
-  font-size: 11px;
-  color: #8a817c;
+  font-size: 12px;
+  color: var(--sigex-muted);
   flex-wrap: wrap;
 }
 
@@ -688,7 +676,7 @@ tbody tr:hover {
   border-radius: 6px;
   background-color: #fffdfb;
   color: #514843;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   cursor: pointer;
   transition: all 0.15s ease;
@@ -724,7 +712,7 @@ tbody tr:hover {
 .aba-vazia p {
   margin-top: 6px;
   font-size: 12px;
-  color: #8a817c;
+  color: var(--sigex-muted);
 }
 
 /* Cards inferiores */
@@ -793,8 +781,8 @@ tbody tr:hover {
 }
 
 .aviso-prototipo {
-  font-size: 11px;
-  color: #8a817c;
+  font-size: 12px;
+  color: var(--sigex-muted);
 }
 
 .btn-secundario {

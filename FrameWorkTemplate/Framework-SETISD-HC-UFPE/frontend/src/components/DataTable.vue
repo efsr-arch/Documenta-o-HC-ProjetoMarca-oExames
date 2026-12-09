@@ -1,10 +1,10 @@
 <template>
-  <div class="w-full overflow-x-auto rounded-lg shadow-xs">
+  <div class="sigex-table w-full" tabindex="0" role="region" aria-label="Tabela de resultados">
     <table class="w-full whitespace-no-wrap">
       <thead>
         <tr class="text-xs font-semibold tracking-wider text-left text-gray-500 uppercase border-b border-gray-200 bg-gray-50">
-          <th v-for="header in headers" :key="header.value" class="px-4 py-2">{{ header.text }}</th>
-          <th v-if="$slots.actions" class="px-4 py-2">Ações</th>
+          <th scope="col" v-for="header in headers" :key="header.value" class="px-4 py-2">{{ header.text }}</th>
+          <th scope="col" v-if="$slots.actions" class="px-4 py-2">Ações</th>
         </tr>
       </thead>
       <tbody class="bg-white divide-y divide-gray-100">
@@ -18,7 +18,7 @@
         </tr>
         <tr v-if="items.length === 0">
           <td :colspan="headers.length + ($slots.actions ? 1 : 0)" class="px-6 py-4 text-center text-gray-500">
-            Nenhum dado encontrado.
+            <p role="status">Nenhum resultado encontrado.</p><p class="mt-1 text-xs">Revise os filtros ou tente outra busca.</p>
           </td>
         </tr>
       </tbody>

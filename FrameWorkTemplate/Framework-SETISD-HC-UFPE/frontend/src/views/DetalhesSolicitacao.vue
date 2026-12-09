@@ -577,12 +577,6 @@ watch(
 .detalhe {
   color: #482225;
 }
-.eyebrow {
-  color: #8f252b;
-  font-size: 11px;
-  font-weight: 800;
-  letter-spacing: 0.12em;
-}
 h1 {
   font-size: clamp(24px, 3vw, 29px);
   font-weight: 800;
@@ -596,18 +590,13 @@ h2 {
 .subtitulo {
   margin-top: 6px;
   font-size: 13px;
-  color: #7d736d;
+  color: var(--sigex-muted);
 }
 .meta {
   font-size: 12px;
-  color: #8a817c;
+  color: var(--sigex-muted);
 }
-.painel {
-  border: 1px solid #e6dace;
-  border-radius: 16px;
-  background: #fffdfa;
-  box-shadow: 0 5px 18px #643d2410;
-}
+.painel { border: 1px solid var(--sigex-border); border-radius: 16px; background: var(--sigex-surface); box-shadow: none; }
 .btn-voltar,
 .btn-recarregar {
   display: inline-flex;
@@ -691,7 +680,7 @@ h2 {
   border-radius: 9999px;
   display: grid;
   place-items: center;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 800;
   flex-shrink: 0;
   background: #eadcd0;
@@ -716,7 +705,7 @@ h2 {
 }
 .etapa p {
   margin-top: 2px;
-  font-size: 11px;
+  font-size: 12px;
   color: #7a706a;
 }
 .dados {
@@ -732,8 +721,8 @@ h2 {
   border-radius: 10px;
 }
 dt {
-  font-size: 11px;
-  color: #8a817c;
+  font-size: 12px;
+  color: var(--sigex-muted);
 }
 dd {
   margin-top: 5px;
@@ -747,7 +736,7 @@ dd {
   border-radius: 8px;
   background: #fff0d9;
   color: #956022;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
 }
 .situacao.analise,
@@ -782,7 +771,7 @@ footer {
   justify-content: space-between;
   gap: 12px;
   flex-wrap: wrap;
-  font-size: 11px;
-  color: #938780;
+  font-size: 12px;
+  color: var(--sigex-muted);
 }
 </style>

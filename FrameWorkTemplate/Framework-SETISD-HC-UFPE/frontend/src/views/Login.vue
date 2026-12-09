@@ -1,8 +1,8 @@
 <template>
-  <div class="w-full max-w-md px-4 py-5">
+  <div class="sigex-login w-full max-w-md px-4 py-8">
     <Card>
       <template #header>
-        <h1 class="text-xl font-semibold text-center">Login</h1>
+        <h1 class="text-2xl font-extrabold text-paper-primary">Login</h1>
       </template>
       <p v-if="route.query.aviso === 'sessao'" class="mb-4 text-sm text-stone-700" role="status">
         Entre com uma sessão autorizada para acessar esta área.
@@ -15,15 +15,15 @@
           <label class="block text-sm font-bold mb-2" for="username">
             Usuário
           </label>
-          <input v-model="username" class="shadow-inner appearance-none border rounded w-full py-2 px-3 leading-tight focus:outline-none focus:shadow-outline" id="username" type="text" placeholder="E.g., EBSERHNET\\user">
+          <input v-model="username" class="form-control" autocomplete="username" required id="username" type="text" placeholder="Seu usuário institucional">
         </div>
         <div class="mb-6">
           <label class="block text-sm font-bold mb-2" for="password">
             Senha
           </label>
           <div class="relative">
-            <input v-model="password" class="shadow-inner appearance-none border rounded w-full py-2 px-3 pr-10 leading-tight focus:outline-none focus:shadow-outline" id="password" :type="passwordFieldType" placeholder="******************">
-            <button type="button" @click="togglePasswordVisibility" class="absolute inset-y-0 right-0 px-3 flex items-center text-gray-500">
+            <input v-model="password" class="form-control pr-12" autocomplete="current-password" required id="password" :type="passwordFieldType" placeholder="******************">
+            <button type="button" :aria-label="passwordVisible ? 'Ocultar senha' : 'Mostrar senha'" :aria-pressed="passwordVisible" @click="togglePasswordVisibility" class="absolute inset-y-0 right-0 px-3 flex items-center text-gray-500">
               <component :is="passwordFieldType === 'password' ? EyeIcon : EyeSlashIcon" class="h-5 w-5" />
             </button>
           </div>
@@ -35,13 +35,13 @@
           </label>
         </div>
         <div class="flex items-center justify-center space-x-4">
-          <Button type="button" variant="secondary" @click="clearForm" class="w-1/2 bg-gray-500 hover:bg-gray-600">
+          <Button type="button" variant="secondary" @click="clearForm" class="w-1/2" :disabled="loading">
             <template #icon>
               <XCircleIcon class="h-5 w-5" />
             </template>
             Limpar
           </Button>
-          <Button type="submit" variant="primary" :disabled="loading" class="w-1/2">
+          <Button type="submit" variant="primary" :loading="loading" class="w-1/2">
             <template #icon>
               <ArrowRightOnRectangleIcon class="h-5 w-5" />
             </template>
@@ -60,9 +60,9 @@
     </div>
 
     <!-- Rodapé de Versão -->
-    <div class="mt-6 text-center text-xs text-gray-400 space-y-1">
-      <p class="font-semibold text-gray-300">{{ HOSPITAL_NAME }}</p>
-      <p class="text-gray-400">{{ DEPARTMENT_NAME }} | Versão {{ APP_VERSION }}</p>
+    <div class="mt-6 text-center text-xs text-white/80 space-y-1">
+      <p class="font-semibold text-white">{{ HOSPITAL_NAME }}</p>
+      <p class="text-white/80">{{ DEPARTMENT_NAME }} | Versão {{ APP_VERSION }}</p>
     </div>
   </div>
 </template>
@@ -109,7 +109,7 @@ const handleLogin = async () => {
     await authStore.login(username.value, password.value, rememberMe.value);
     await router.push('/');
   } catch (e: any) {
-    error.value = e.response?.data?.detail || e.message || 'An unknown error occurred';
+    error.value = e.response?.data?.detail || e.message || 'Não foi possível entrar. Tente novamente.';
   } finally {
     loading.value = false;
   }

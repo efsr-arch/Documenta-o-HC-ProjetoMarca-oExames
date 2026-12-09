@@ -1,89 +1,48 @@
 <template>
   <teleport to="body">
-    <!-- Overlay com Blur -->
-    <transition name="fade">
-      <div 
-        v-if="show" 
-        class="fixed inset-0 bg-gray-900/60 backdrop-blur-sm z-40 transition-opacity" 
-        @click="close"
-      ></div>
-    </transition>
-
-    <!-- Container do Modal -->
-    <transition name="modal-scale">
-      <div 
-        v-if="show" 
-        class="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6"
-      >
-        <div 
-          class="bg-white rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden transform transition-all"
-          @click.stop
-        >
-          <!-- Header -->
-          <div class="px-6 py-4 border-b border-gray-100 flex justify-between items-center bg-gray-50/50">
-            <h2 class="text-xl font-bold text-gray-800">
-              <slot name="header">Título do Modal</slot>
-            </h2>
-            <button 
-              @click="close" 
-              class="p-2 rounded-full text-gray-400 hover:text-gray-600 hover:bg-gray-100 transition-colors"
-            >
-              <XMarkIcon class="h-6 w-6" />
-            </button>
-          </div>
-
-          <!-- Body -->
-          <div class="px-6 py-6 text-gray-600 leading-relaxed">
-            <slot></slot>
-          </div>
-
-          <!-- Footer -->
-          <div v-if="$slots.footer" class="px-6 py-4 border-t border-gray-100 bg-gray-50/50 flex justify-end space-x-3">
-            <slot name="footer"></slot>
-          </div>
-        </div>
+    <dialog ref="dialog" :aria-labelledby="tituloId" class="sigex-dialog" @keydown.tab="conterFoco" @cancel.prevent="close" @click="fecharFora">
+      <div class="sigex-dialog-content">
+        <header class="flex items-center justify-between gap-4 border-b border-[#dfd2c5] px-6 py-4">
+          <h2 :id="tituloId" class="text-xl font-bold text-[#482225]"><slot name="header">Título do Modal</slot></h2>
+          <button type="button" aria-label="Fechar janela" @click="close" class="rounded-lg p-2 text-stone-600 hover:bg-stone-100"><XMarkIcon class="h-6 w-6" /></button>
+        </header>
+        <div class="px-6 py-6 text-stone-700 leading-relaxed"><slot /></div>
+        <footer v-if="$slots.footer" class="flex flex-wrap justify-end gap-3 border-t border-[#dfd2c5] px-6 py-4"><slot name="footer" /></footer>
       </div>
-    </transition>
+    </dialog>
   </teleport>
 </template>
-
 <script setup lang="ts">
-import { onMounted, onUnmounted, watch } from 'vue';
+import { onMounted, onUnmounted, ref, useId, watch } from 'vue';
 import { XMarkIcon } from '@heroicons/vue/24/outline';
-
-const props = defineProps({
-  show: { type: Boolean, default: false },
-});
-
+const props = defineProps({ show: { type: Boolean, default: false } });
 const emit = defineEmits(['close']);
+const dialog = ref<HTMLDialogElement | null>(null);
+const tituloId = useId();
 const close = () => emit('close');
-
-// Bloqueia o scroll do corpo quando o modal abre
-watch(() => props.show, (newVal) => {
-  if (newVal) {
-    document.body.style.overflow = 'hidden';
-  } else {
-    document.body.style.overflow = '';
-  }
-});
-
-const handleEscape = (e: KeyboardEvent) => {
-  if (e.key === 'Escape' && props.show) close();
-};
-
-onMounted(() => document.addEventListener('keydown', handleEscape));
-onUnmounted(() => {
-  document.removeEventListener('keydown', handleEscape);
-  document.body.style.overflow = ''; // Garante limpeza no unmount
-});
+function conterFoco(event: KeyboardEvent) {
+  const elementos = Array.from(dialog.value?.querySelectorAll<HTMLElement>('button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex="0"]') || []).filter(el => el.getClientRects().length);
+  const primeiro = elementos[0];
+  const ultimo = elementos[elementos.length - 1];
+  if (!primeiro) return;
+  if (event.shiftKey && document.activeElement === primeiro) { event.preventDefault(); ultimo.focus(); }
+  else if (!event.shiftKey && document.activeElement === ultimo) { event.preventDefault(); primeiro.focus(); }
+}
+function sincronizar() {
+  if (props.show && !dialog.value?.open) dialog.value?.showModal();
+  if (!props.show && dialog.value?.open) dialog.value.close();
+}
+function fecharFora(event: MouseEvent) {
+  if (!dialog.value || event.target !== dialog.value) return;
+  const area = dialog.value.getBoundingClientRect();
+  if (event.clientX < area.left || event.clientX > area.right || event.clientY < area.top || event.clientY > area.bottom) close();
+}
+watch(() => props.show, sincronizar, { flush: 'post' });
+onMounted(sincronizar);
+onUnmounted(() => dialog.value?.close());
 </script>
-
 <style scoped>
-.fade-enter-active, .fade-leave-active { transition: opacity 0.2s ease; }
-.fade-enter-from, .fade-leave-to { opacity: 0; }
-
-.modal-scale-enter-active { transition: all 0.3s ease-out; }
-.modal-scale-leave-active { transition: all 0.2s ease-in; }
-.modal-scale-enter-from { opacity: 0; transform: scale(0.95) translateY(-10px); }
-.modal-scale-leave-to { opacity: 0; transform: scale(0.95) translateY(10px); }
+.sigex-dialog { margin: auto; width: min(32rem, calc(100vw - 2rem)); max-height: calc(100dvh - 2rem); padding: 0; border: 1px solid var(--sigex-border); border-radius: 16px; background: var(--sigex-surface); color: var(--color-paper-text); overflow-y: auto; }
+.sigex-dialog::backdrop { background: rgb(48 29 30 / .55); }
+.sigex-dialog-content { min-width: 0; }
 </style>

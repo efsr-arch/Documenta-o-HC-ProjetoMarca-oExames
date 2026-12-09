@@ -2,7 +2,6 @@
   <section class="fila-espera">
     <header class="cabecalho">
       <div>
-        <p class="eyebrow">SIGEX-HC / GESTÃO DE EXAMES</p>
         <h1>Fila de Espera</h1>
         <p class="subtitulo">Gerencie solicitações sem vaga disponível, capacidade das grades e incompatibilidades.</p>
       </div>
@@ -747,13 +746,6 @@ watch(
   gap: 12px;
 }
 
-.eyebrow {
-  color: var(--color-paper-primary);
-  font-size: 11px;
-  font-weight: 800;
-  letter-spacing: .12em;
-}
-
 h1 {
   margin-top: 3px;
   font-size: clamp(25px, 3vw, 28px);
@@ -763,15 +755,14 @@ h1 {
 
 .subtitulo {
   margin-top: 5px;
-  color: #7d736d;
+  color: var(--sigex-muted);
   font-size: 13px;
 }
 
 .painel {
-  border: 1px solid #e8d6c6;
-  border-radius: 15px;
-  background: #fdfbf8;
-  box-shadow: 0 5px 18px #643d240a;
+  border: 1px solid var(--sigex-border);
+  border-radius: 16px;
+  background: var(--sigex-surface);
 }
 
 .indicador :deep(.p-6) {
@@ -806,8 +797,8 @@ h1 {
 
 .legenda,
 .rodape-tabela {
-  color: #826f65;
-  font-size: 11px;
+  color: var(--sigex-muted);
+  font-size: 12px;
 }
 
 .aviso {
@@ -844,7 +835,7 @@ h1 {
   padding: 10px 12px 13px;
   font-size: 12.5px;
   font-weight: 700;
-  color: #7d736d;
+  color: var(--sigex-muted);
   background: none;
   border: 0;
   cursor: pointer;
@@ -946,7 +937,7 @@ h1 {
 
 .chip-grade span:last-child {
   color: #796963;
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .link-gerenciar {
@@ -983,7 +974,7 @@ h1 {
   left: 12px;
   width: 12px;
   height: 12px;
-  color: #8a7c75;
+  color: var(--sigex-muted);
   pointer-events: none;
 }
 
@@ -1009,7 +1000,7 @@ input {
 }
 
 input::placeholder {
-  color: #827770;
+  color: var(--sigex-muted);
 }
 
 select {
@@ -1017,6 +1008,7 @@ select {
 }
 
 .acao {
+  min-height: 40px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -1026,7 +1018,7 @@ select {
   border-radius: 9px;
   background: #fffdfc;
   color: var(--color-paper-primary);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
   cursor: pointer;
 }
@@ -1074,7 +1066,7 @@ th {
   background: #f5e8db;
   border-bottom: 1px solid #ebd4c3;
   color: #593d37;
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .ordenar {
