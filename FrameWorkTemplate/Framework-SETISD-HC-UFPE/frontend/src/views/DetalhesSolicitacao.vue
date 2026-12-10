@@ -395,8 +395,10 @@ function extrairMensagemErro(err: unknown, padrao: string): string {
 
 function montarPayloadGarantia(opcao: ItemExameOpcao): GarantirAcompanhamentoPayload {
   const sol = solicitacaoFila.value!;
+  const idNumerico = Number(opcao.itemId);
   return {
     item_key: opcao.itemKey,
+    item_solicitacao_id: Number.isFinite(idNumerico) && idNumerico > 0 ? idNumerico : null,
     solicitacao_id: sol.id,
     codigo_externo: sol.codigoExterno ?? null,
     paciente: sol.paciente,

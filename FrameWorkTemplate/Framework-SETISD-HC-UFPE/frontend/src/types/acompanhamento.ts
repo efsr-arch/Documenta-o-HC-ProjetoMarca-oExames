@@ -20,8 +20,10 @@ export type ResultadoContato =
 export type DesfechoFinal = 'REALIZADO' | 'NAO_COMPARECEU';
 
 export interface AcompanhamentoResumo {
+  item_solicitacao_id?: number | null;
   id: number;
   item_key: string;
+  item_solicitacao_id?: number | null;
   solicitacao_id: string;
   codigo_externo: string | null;
   paciente: string;
@@ -111,6 +113,7 @@ export interface AcompanhamentoDetalhe {
 }
 
 export interface GarantirAcompanhamentoPayload {
+  item_solicitacao_id?: number | null;
   item_key: string;
   solicitacao_id: string;
   codigo_externo?: string | null;

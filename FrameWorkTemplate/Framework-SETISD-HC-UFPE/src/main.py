@@ -1,4 +1,4 @@
-from fastapi import FastAPI, HTTPException, Request
+﻿from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from starlette.responses import FileResponse
@@ -9,8 +9,9 @@ from dotenv import load_dotenv
 # Carrega as variáveis de ambiente do arquivo .env
 load_dotenv()
 
-from .resources.database import DatabaseManager, Base
-from .models import acompanhamento as _acompanhamento_models  # noqa: F401
+from .config import app_db_dsn, settings
+from .resources.database import DatabaseManager
+from .resources.migrations import atualizar_banco_async
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -26,15 +27,22 @@ async def lifespan(app: FastAPI):
         print("WARNING: POSTGRES_DSN not found. Skipping AGHU DB initialization.")
 
     # Initialize App DB Manager (SQLite) and store in app.state
-    app_dsn = os.getenv("SQLITE_DSN") or os.getenv("APP_DB_URL") or "sqlite+aiosqlite:///data/app.db"
+    app_dsn = app_db_dsn()
     os.makedirs("data", exist_ok=True)
-    app.state.app_db = DatabaseManager(app_dsn)
-    print(f"App SQLite connection pool initialized ({app_dsn}).")
 
-    # Create tables for App DB (if they don't exist) - for development only, Alembic handles this in production
-    async with app.state.app_db.engine.begin() as conn:
-        await conn.run_sync(Base.metadata.create_all)
-    print("App SQLite tables checked/created.")
+    # O esquema é gerenciado exclusivamente pelo Alembic (migrations reproduzíveis, sem create_all).
+    await atualizar_banco_async(app_dsn)
+    print("App DB migrations applied (alembic upgrade head).")
+
+    app.state.app_db = DatabaseManager(app_dsn)
+    print("App SQLite connection pool initialized.")
+
+    # Dados sintéticos apenas fora de produção e quando solicitado explicitamente (SEED_DEMO=1).
+    if settings.SEED_DEMO and settings.ENV != "production":
+        from .seeds.demo import semear_demo
+        async with app.state.app_db.unit_of_work() as session:
+            novos = await semear_demo(session)
+        print(f"Synthetic demo seed applied: {novos or 'nothing new'}.")
 
     yield
 
@@ -110,12 +118,15 @@ if os.path.exists(assets_dir):
 if os.path.exists(static_dir):
     app.mount("/static", StaticFiles(directory=static_dir), name="static")
 # Roteadores da API
-from .routers import paciente, auth, admin, health, acompanhamento
+from .routers import paciente, auth, admin, health, acompanhamento, acesso, fila
 app.include_router(health.router)
 app.include_router(paciente.router)
 app.include_router(auth.router)
 app.include_router(admin.router)
 app.include_router(acompanhamento.router)
+app.include_router(acesso.router)
+app.include_router(acesso.publico_router)
+app.include_router(fila.router)
 
 @app.get("/{full_path:path}")
 async def serve_frontend(full_path: str):

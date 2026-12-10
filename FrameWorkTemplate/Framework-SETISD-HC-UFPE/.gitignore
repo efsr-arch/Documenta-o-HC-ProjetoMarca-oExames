@@ -106,3 +106,5 @@ yarn-error.log*
 
 # Gemini-specific files
 GEMINI.md
+*.db-wal
+*.db-shm

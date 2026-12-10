@@ -4,6 +4,8 @@ from datetime import datetime, timezone
 from typing import List, Optional
 from fastapi import HTTPException, status
 
+from sqlalchemy import select
+
 from ..helpers.audit_helper import registrar_auditoria
 from ..models.acompanhamento import (
     AcompanhamentoExame,
@@ -11,6 +13,8 @@ from ..models.acompanhamento import (
     ContatoPaciente,
     EventoAcompanhamento,
 )
+from ..models.fila import ItemSolicitacao, Solicitacao
+from ..models.configuracao import PreparoCatalogo, PreparoVersao
 from ..providers.implementations.acompanhamento_sqlite_provider import (
     AcompanhamentoSqliteProvider,
 )
@@ -94,14 +98,47 @@ def _obter_agendamento_ativo(registro: AcompanhamentoExame) -> Optional[Agendame
     return None
 
 
+async def _buscar_preparo_vigente_f07(provider: AcompanhamentoSqliteProvider, registro: AcompanhamentoExame, setor_id: str | None):
+    if provider.escopo_demo or not setor_id or not registro.exame_codigo:
+        return None
+    chave = f'["AGHU", "{registro.exame_codigo}"]' if registro.exame_codigo else None
+    # tenta chave JSON exata; fallback por codigo
+    cat = None
+    if chave:
+        cat = (await provider.session.execute(select(PreparoCatalogo).where(PreparoCatalogo.chave == chave))).scalar_one_or_none()
+    if not cat:
+        cat = (await provider.session.execute(select(PreparoCatalogo).where(PreparoCatalogo.codigo == registro.exame_codigo, PreparoCatalogo.sistema == 'AGHU'))).scalars().first()
+    if not cat:
+        return None
+    v = (await provider.session.execute(
+        select(PreparoVersao).where(PreparoVersao.catalogo_id == cat.id, PreparoVersao.setor_id == setor_id, PreparoVersao.estado == 'vigente')
+        .order_by(PreparoVersao.numero.desc())
+    )).scalars().first()
+    if not v:
+        return None
+    # adapta para PreparoResponse esperado
+    from types import SimpleNamespace
+    return SimpleNamespace(id=v.id, exame_chave=cat.codigo, exame_nome=cat.nome_exame, versao=v.numero,
+                           titulo=f"Preparo - {cat.nome_exame}", instrucoes=v.instrucoes,
+                           demonstrativo=(v.validacao != 'oficial'), ativo=True, updated_at=v.alterado_em or v.criada_em)
+
 async def _montar_detalhe(
-    provider: AcompanhamentoSqliteProvider, registro: AcompanhamentoExame
+    provider: AcompanhamentoSqliteProvider, registro: AcompanhamentoExame, setor_id: str | None = None
 ) -> AcompanhamentoDetalheResponse:
     agendamento_ativo = _obter_agendamento_ativo(registro)
     agendamentos_anteriores = [ag for ag in registro.agendamentos if not ag.ativo]
     preparo = None
     if not provider.escopo_demo:
-        preparo = await provider.buscar_preparo_para_exame(registro.exame_nome, registro.exame_codigo)
+        sid = setor_id
+        if not sid and registro.item_solicitacao_id:
+            row = (await provider.session.execute(
+                select(Solicitacao.setor_id).join(ItemSolicitacao, ItemSolicitacao.solicitacao_id == Solicitacao.id)
+                .where(ItemSolicitacao.id == registro.item_solicitacao_id)
+            )).first()
+            sid = row[0] if row else None
+        preparo = await _buscar_preparo_vigente_f07(provider, registro, sid)
+        if not preparo:
+            preparo = await provider.buscar_preparo_para_exame(registro.exame_nome, registro.exame_codigo)
     return AcompanhamentoDetalheResponse(
         acompanhamento=AcompanhamentoResumoResponse.model_validate(registro),
         agendamento_ativo=(
@@ -157,14 +194,41 @@ async def garantir_acompanhamento(
     ip_origem: Optional[str],
 ) -> AcompanhamentoDetalheResponse:
     """Garante de forma idempotente o registro de acompanhamento para o item."""
+    # F07.5: quando informado item_solicitacao_id, valida vínculo e escopo do setor antes de criar/vincular.
+    if payload.item_solicitacao_id:
+        item = (await provider.session.execute(
+            select(ItemSolicitacao, Solicitacao)
+            .join(Solicitacao, Solicitacao.id == ItemSolicitacao.solicitacao_id)
+            .where(ItemSolicitacao.id == payload.item_solicitacao_id)
+        )).first()
+        if not item:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Item de solicitação não encontrado.")
+        _item_obj, solicitacao_obj = item
+        if str(solicitacao_obj.id) != str(payload.solicitacao_id):
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Item não pertence à solicitação informada.")
+        setor_sessao = current_user.get("setor_id")
+        perfil = current_user.get("perfil")
+        if not current_user.get("escopo_demo") and perfil != "administrador" and setor_sessao and solicitacao_obj.setor_id != setor_sessao:
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Acesso não autorizado.")
+
     existente = await provider.buscar_por_item_key(payload.item_key)
+    if not existente and payload.item_solicitacao_id:
+        existente = await provider.buscar_por_item_solicitacao_id(payload.item_solicitacao_id)
     if existente:
+        if payload.item_solicitacao_id and not existente.item_solicitacao_id:
+            existente.item_solicitacao_id = payload.item_solicitacao_id
+            existente.versao += 1
+            existente.updated_at = _utcnow()
+            await provider.salvar()
+            existente = await _obter_ou_404(provider, existente.id)
         return await _montar_detalhe(provider, existente)
 
     usuario = _nome_usuario(current_user)
     status_inicial = _status_inicial(payload.situacao_inicial)
+
     novo = AcompanhamentoExame(
         item_key=provider.chave_armazenada(payload.item_key),
+        item_solicitacao_id=payload.item_solicitacao_id,
         solicitacao_id=payload.solicitacao_id,
         codigo_externo=payload.codigo_externo,
         paciente=payload.paciente,
@@ -198,6 +262,7 @@ async def garantir_acompanhamento(
         dados_anteriores=None,
         dados_novos={
             "item_key": novo.item_key,
+            "item_solicitacao_id": novo.item_solicitacao_id,
             "solicitacao_id": novo.solicitacao_id,
             "exame_nome": novo.exame_nome,
             "status": novo.status,

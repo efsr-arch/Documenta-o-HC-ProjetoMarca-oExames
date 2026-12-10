@@ -83,9 +83,18 @@ async function publicar(): Promise<void> {
   if (!baseSimulada.value) return;
   erro.value = '';
   try {
-    filas.publicarPrioridade({ ...baseSimulada.value, confirmada: confirmada.value, motivo: motivo.value });
+    if (usarApi.value) {
+      await configuracaoService.publicarPrioridade({
+        setor_id: baseSimulada.value.setorId, revisao: baseSimulada.value.revisao,
+        peso_sid: baseSimulada.value.pesos.sid, peso_localizacao: baseSimulada.value.pesos.localizacao, peso_especialidade: baseSimulada.value.pesos.especialidade,
+        confirmada: confirmada.value, motivo: motivo.value,
+      });
+      await carregar();
+    } else {
+      filas.publicarPrioridade({ ...baseSimulada.value, confirmada: confirmada.value, motivo: motivo.value });
+    }
     limparSimulacao();
-    mensagem.value = 'Versão ' + configuracao.value?.vigente.versao + ' publicada.';
+    mensagem.value = 'Nova versão de prioridade publicada.';
     await nextTick();
     document.getElementById('resultado-prioridade')?.focus();
   } catch (falha) {

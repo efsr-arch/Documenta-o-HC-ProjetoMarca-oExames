@@ -9,6 +9,7 @@ import { copiarPreparo, formatarPreparo } from '../services/preparoExames';
 import { modoDemoHabilitado } from '../stores/acessoSigexDemo';
 import { useAuthStore } from '../stores/auth';
 import { useCatalogoConfiguravel } from '../stores/catalogoConfiguravel';
+import { configuracaoService } from '../services/configuracaoService';
 
 const auth = useAuthStore();
 const catalogo = useCatalogoConfiguravel();
@@ -29,8 +30,15 @@ const campos = reactive({
   tipo: 'instrucoes' as VersaoPreparo['tipo'], texto: '', recomendacoes: '', fonte: '', motivo: '',
 });
 const opcoes = ['vigente', 'rascunho', 'aguardando', 'autorizada', 'desativada', 'sem_preparo'] as const;
-const lista = computed(() => catalogo.buscar({ busca: busca.value, situacao: situacao.value || undefined }));
-const detalhe = computed(() => catalogo.detalhar(chave.value));
+const listaApi = ref<any[]>([]);
+const detalheApi = ref<any>(null);
+const usarApi = computed(() => auth.sessaoSigex?.modo === 'institucional');
+const setorId = computed(() => auth.sessaoSigex?.setorId ?? '');
+async function carregarLista(){ if(!usarApi.value||!setorId.value) return; listaApi.value = (await configuracaoService.listarPreparos({setor_id:setorId.value,busca:busca.value||undefined,situacao:situacao.value||undefined})).itens ?? []; }
+async function carregarDetalhe(){ if(!usarApi.value||!setorId.value||!chave.value){ detalheApi.value=null; return;} detalheApi.value = await configuracaoService.detalharPreparo({setor_id:setorId.value,chave:chave.value}); }
+watch([busca,situacao,() => auth.sessaoSigex], () => { void carregarLista(); if(chave.value) void carregarDetalhe(); }, {immediate:true});
+const lista = computed(() => usarApi.value ? listaApi.value : catalogo.buscar({ busca: busca.value, situacao: situacao.value || undefined }));
+const detalhe = computed(() => usarApi.value ? detalheApi.value : catalogo.detalhar(chave.value));
 const ultima = computed(() => detalhe.value?.versoes.at(-1));
 const vigente = computed(() => detalhe.value?.versoes.find(versao => versao.estado === 'vigente'));
 const horario = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Recife' });
@@ -133,18 +141,15 @@ async function confirmar(): Promise<void> {
   const acao = operacao.value.acao;
   erro.value = '';
   try {
-    catalogo.transicionar({
-      acao, versaoId: operacao.value.versao.id, revisao: operacao.value.revisao,
-      chave: chave.value, setorId: detalhe.value.setorId, motivo: motivoOperacao.value,
-    });
-    revisaoEdicao.value = detalhe.value.revisao;
+    if (usarApi.value) {
+      await configuracaoService.comando({ acao, versao_id: operacao.value.versao.id, revisao: operacao.value.revisao, chave: chave.value, setor_id: detalhe.value.setorId, motivo: motivoOperacao.value });
+      await carregarLista(); await carregarDetalhe();
+    } else {
+      catalogo.transicionar({ acao, versaoId: operacao.value.versao.id, revisao: operacao.value.revisao, chave: chave.value, setorId: detalhe.value.setorId, motivo: motivoOperacao.value });
+      revisaoEdicao.value = detalhe.value.revisao;
+    }
     operacao.value = null;
-    mensagem.value = {
-      solicitar_validacao: 'Versão encaminhada para validação sintética.',
-      autorizar_sinteticamente: 'Autorização sintética registrada.',
-      publicar: 'Versão publicada.',
-      desativar: 'Preparo desativado.',
-    }[acao];
+    mensagem.value = { solicitar_validacao: 'Versão encaminhada para validação sintética.', autorizar_sinteticamente: 'Autorização sintética registrada.', publicar: 'Versão publicada.', desativar: 'Preparo desativado.' }[acao];
     await nextTick();
     document.getElementById('resultado-preparo')?.focus();
   } catch (falha) {

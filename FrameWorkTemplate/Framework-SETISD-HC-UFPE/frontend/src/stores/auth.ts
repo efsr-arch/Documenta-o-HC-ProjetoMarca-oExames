@@ -3,6 +3,7 @@ import { computed, ref } from 'vue';
 import type { Router } from 'vue-router';
 import axios from 'axios';
 import { pode as avaliar, type Capacidade, type RecursoSetorial, type SessaoSigex } from '../domain/acessoSigex';
+import { acessoService } from '../services/acessoService';
 import { useAcessoSigexDemo } from './acessoSigexDemo';
 
 interface User {
@@ -48,8 +49,10 @@ export const useAuthStore = defineStore('auth', () => {
   const isAdmin = computed(() =>
     institucionalAutenticada.value && (user.value?.groups?.includes(ADMIN_GROUP) ?? false),
   );
+  const sessaoInstitucional = ref<SessaoSigex | null>(null);
   const sessaoSigex = computed<SessaoSigex | null>(() => {
     if (demo.sessao) return demo.sessao;
+    if (sessaoInstitucional.value?.ativo) return sessaoInstitucional.value;
     if (isAdmin.value && user.value) {
       return {
         identidadeId: user.value.username, perfil: 'administrador', setorId: null,
@@ -94,7 +97,26 @@ export const useAuthStore = defineStore('auth', () => {
   function limpar(): void {
     accessToken.value = null;
     user.value = null;
+    sessaoInstitucional.value = null;
     localStorage.removeItem('accessToken');
+  }
+
+  async function carregarSessaoInstitucional(atual?: AbortController): Promise<void> {
+    try {
+      const s = await acessoService.sessao();
+      if (atual && (atual !== contexto || atual.signal.aborted)) return;
+      if (s?.ativo && s?.modo === 'institucional') {
+        sessaoInstitucional.value = {
+          identidadeId: s.identidade_id, perfil: s.perfil, setorId: s.setor_id ?? null,
+          modo: 'institucional', ativo: true,
+        };
+      } else {
+        sessaoInstitucional.value = null;
+      }
+    } catch {
+      if (atual && (atual !== contexto || atual.signal.aborted)) return;
+      sessaoInstitucional.value = null;
+    }
   }
 
   /** Renova e confirma o principal antes de publicar o novo token. */
@@ -128,6 +150,7 @@ export const useAuthStore = defineStore('auth', () => {
     const { data } = await transporte.post('/api/login', params, { signal: atual.signal });
     const token = tokenValido(data);
     publicar(token, await identificar(token, atual.signal), atual);
+    await carregarSessaoInstitucional(atual);
   }
 
   async function logout(router?: Router): Promise<void> {
@@ -148,6 +171,7 @@ export const useAuthStore = defineStore('auth', () => {
     if (tokenSalvo) {
       try {
         publicar(tokenSalvo, await identificar(tokenSalvo, atual.signal), atual);
+        await carregarSessaoInstitucional(atual);
         return;
       } catch (error) {
         if (!axios.isAxiosError(error) || error.response?.status !== 401) throw error;
@@ -157,6 +181,7 @@ export const useAuthStore = defineStore('auth', () => {
     const { data } = await transporte.post('/api/token/refresh', undefined, { signal: atual.signal });
     const token = tokenValido(data);
     publicar(token, await identificar(token, atual.signal), atual);
+    await carregarSessaoInstitucional(atual);
   }
 
   /** Compartilha a restauração inicial, com orçamento único para as duas requisições. */

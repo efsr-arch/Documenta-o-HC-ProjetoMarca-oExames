@@ -27,6 +27,7 @@ class AcompanhamentoExame(Base):
 
     id = Column(Integer, primary_key=True, autoincrement=True, index=True)
     item_key = Column(String(180), nullable=False, unique=True, index=True)
+    item_solicitacao_id = Column(Integer, ForeignKey("itens_solicitacao.id", ondelete="SET NULL"), nullable=True, index=True)
     solicitacao_id = Column(String(120), nullable=False, index=True)
     codigo_externo = Column(String(120), nullable=True, index=True)
     paciente = Column(String(255), nullable=False)

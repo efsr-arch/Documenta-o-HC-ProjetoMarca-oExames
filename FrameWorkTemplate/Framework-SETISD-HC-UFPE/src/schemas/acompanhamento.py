@@ -55,6 +55,7 @@ class GarantirAcompanhamentoRequest(BaseModel):
     """Payload idempotente para iniciar ou recuperar o acompanhamento de um exame."""
 
     item_key: str = Field(..., min_length=1, max_length=180)
+    item_solicitacao_id: Optional[int] = Field(default=None, ge=1)
     solicitacao_id: str = Field(..., min_length=1, max_length=120)
     codigo_externo: Optional[str] = Field(default=None, max_length=120)
     paciente: str = Field(..., min_length=1, max_length=255)
@@ -235,6 +236,7 @@ class AcompanhamentoResumoResponse(BaseModel):
 
     id: int
     item_key: str
+    item_solicitacao_id: Optional[int] = None
     solicitacao_id: str
     codigo_externo: Optional[str] = None
     paciente: str
